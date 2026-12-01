@@ -21,9 +21,6 @@ def main():
         if code:
             result = get_all_stock_with_basic()
             if result:
-                print(result)
-                print(result.get("code_name").get(0))
-                print("----------------------------")
-
+                print(f"Stock code: {code}, Basic info: {result}")
 if __name__ == "__main__":
     main()

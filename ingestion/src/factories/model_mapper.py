@@ -46,23 +46,10 @@ class ModelMapper:
         else:
             raise ValueError(f"No mapping found for model {model}")
         instance = model.from_dict(target)
-        print(f"Converted data to model {model.__name__}: {instance}")
-        print(f"Model_instance: {instance}")
         return instance
     @classmethod
     def convert_list(cls, model: type[T], data: list[dict[str, Any]]) -> list[T]:
         temps = []
         for item in data:
             temps.append(cls.convert(model,item))
-        print(temps)
         return temps
-
-
-
-
-
-if  __name__ == "__main__":
-    data  = "{\"trade_date\": \"2023-01-03\", \"code\": \"sh.600000\", \"source\": \"bao\", \"open\": \"7.2700\", \"high\": \"7.2800\", \"low\": \"7.1700\", \"close\": \"7.2300\", \"pre_close\": \"7.2800\", \"volume\": 25892521, \"amount\": \"187094064.4100\", \"pct_change\": \"-0.686800\", \"turnover_rate\": \"0.088200\", \"adjust_flag\": 3, \"trade_status\": 1, \"is_st\": false, \"pe_ttm\": \"4.086661\", \"pb_mrq\": \"0.366316\", \"ps_ttm\": \"1.110045\", \"pcf_ncf_ttm\": \"-1.940724\"}"
-    stock_basic_data = {'code': 'sh.000001', 'code_name': '上证综合指数', 'ipoDate': '1991-07-15', 'outDate': '', 'type': '2', 'status': '1'}
-    ModelMapper.convert(BaoDailyBar, json.loads(data))
-    ModelMapper.convert(BaoStockBasic, stock_basic_data)

@@ -73,7 +73,6 @@ class BaoStock(StockSource):
         stocks = self.format_data(
             bs.query_stock_basic(code=code)
         ).to_dict(orient="records")
-
         return ModelMapper.convert_list(BaoStockBasic, stocks)
         
     def fetch_stock_list(self, trade_date: str) -> list[StockBasic]:
