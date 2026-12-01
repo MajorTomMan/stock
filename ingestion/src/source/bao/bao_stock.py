@@ -18,6 +18,15 @@ class BaoStock(StockSource):
     def __del__(self):
          self.logout()
 
+
+    def fetch_trade_dates(self, start_date: str, end_date: str) -> list[dict]:
+        result = bs.query_trade_dates(
+            start_date=start_date,
+            end_date=end_date
+        )
+        return self.format_data(result).to_dict(orient="records")
+
+
     def fetch_daily(self, code, start_date, end_date):
             result = self.query_daily_k_data(code=code, start_date=start_date, end_date=end_date)
             return self.parse_daily_bars(self.format_data(result))

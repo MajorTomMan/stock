@@ -165,6 +165,6 @@ class RedisUtil:
         return await self.client.get(key)
 
 
-    async def set(self, key: str, value: str):
-        return await self.client.set(key, value)
+    async def set(self, key: str, value: str, ex: int | None = None):
+        return await self.client.set(key,value,ex=ex)
 
