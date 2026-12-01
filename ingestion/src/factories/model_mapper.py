@@ -6,19 +6,17 @@ import json
 
 from ingestion.src.source.bao.model.daily_bar import BaoDailyBar
 from ingestion.src.source.bao.model.stock_basic import BaoStockBasic
-from ingestion.src.constant.models import *
-
-
-
+from ingestion.src.constant.dict import STOCK_FIELDS
+from ingestion.src.model.base_model import BaseModel
 from typing import TypeVar, Any
 
-T = TypeVar("T")
+T = TypeVar("T", bound=BaseModel)
 
 class ModelMapper:
 
     MAPPINGS = {
-        BaoDailyBar: bao["daily"],
-        BaoStockBasic: bao["stock_basic"],
+        BaoDailyBar: STOCK_FIELDS.get("bao").get("daily"),
+        BaoStockBasic: STOCK_FIELDS.get("bao").get("stock_basic"),
     }
 
     # 将符合字段命名的数据转换为模型
@@ -47,12 +45,12 @@ class ModelMapper:
                             target[field.name] = value
         else:
             raise ValueError(f"No mapping found for model {model}")
-        instance = model(**target)
+        instance = model.from_dict(target)
         print(f"Converted data to model {model.__name__}: {instance}")
         print(f"Model_instance: {instance}")
         return instance
     @classmethod
-    def convert_list(cls, model: type[T], data: dict[str, Any]) -> T:
+    def convert_list(cls, model: type[T], data: dict[str, Any]) -> list[T]:
         temps = []
         for item in data:
             temps.append(cls.convert(model,item))
