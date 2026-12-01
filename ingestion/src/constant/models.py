@@ -1,16 +1,26 @@
 bao = {
     "daily": {
-        "code": "symbol",
-        "date": "trade_date",
-        "preclose": "pre_close",
-        "pctChg": "pct_change",
+        # 基础信息
+        "trade_date": "trade_date",
+        "code": "code",
+        # 价格信息
+        "open": "open",
+        "high": "high",
+        "low": "low",
+        "close": "close",
+        "pre_close": "pre_close",
+
+        # 成交信息
+        "volume": "volume",
+        "amount": "amount",
+        "pct_change": "pct_change",
     },
     "stock_basic": {
-        "code": "symbol",
-        "code_name": "name",
-        "ipoDate": "ipo_date",
-        "outDate": "out_date",
-        "type": "security_type",
+        "code": "code",
+        "name": "code_name",
+        "ipo_date": "ipoDate",
+        "out_date": "outDate",
+        "security_type": "type",
         "status": "status",
     }
 }

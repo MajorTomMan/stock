@@ -4,7 +4,6 @@ STOCK_FIELDS = {
         # 基础信息
         "trade_date": "trade_date",
         "code": "code",
-
         # 价格信息
         "open": "open",
         "high": "high",
