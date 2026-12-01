@@ -25,8 +25,8 @@ class BaoDailyBar(DailyBar):
 
     @classmethod
     def to_fields(cls) -> str:
-        mapping = STOCK_FIELDS["bao"]
-        basic = STOCK_FIELDS["basic"]
+        mapping = STOCK_FIELDS.get("bao", {}).get("daily")
+        basic = STOCK_FIELDS.get("basic", {})
 
         return ",".join(
             mapping.get(f.name, basic.get(f.name, f.name))

@@ -50,7 +50,7 @@ class ModelMapper:
         print(f"Model_instance: {instance}")
         return instance
     @classmethod
-    def convert_list(cls, model: type[T], data: dict[str, Any]) -> list[T]:
+    def convert_list(cls, model: type[T], data: list[dict[str, Any]]) -> list[T]:
         temps = []
         for item in data:
             temps.append(cls.convert(model,item))
