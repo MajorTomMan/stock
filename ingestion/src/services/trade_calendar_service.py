@@ -9,7 +9,7 @@ from ingestion.src.utils.redis_util import RedisUtil
 
 class TradeCalendarService:
     CACHE_TTL = 3 * 24 * 60 * 60
-    key = f"stock:calendar:"
+    key = f"stock:calendar"
     def __init__(self):
         self.calendars = {}
 
@@ -30,31 +30,28 @@ class TradeCalendarService:
     # 用于判断是否是支持的交易日
     async def is_trading_day(self, source: str, day: str) -> bool:
         year = date.fromisoformat(day).year
-        key = f"{self.key}:{source}:cn:{year}"
-        if self.calendars.get(key) is None:
-            await self.get_calendar(source, year)
-        calendar = self.calendars.get(key)
-        if calendar is None:
-            return False
-        return calendar.get(day, False)
+        calendar = await self.get_calendar(source,year)
+
+        if day not in calendar:
+            raise ValueError(f"缺少交易日历: {day}")
+
+        return calendar[day]
     
-    async def get_trading_days(self,source:str, start_date: str, end_date: str) -> list[str]:
+    async def get_trading_days(self,source: str,start_date: str,end_date: str) -> list[str]:
         start = date.fromisoformat(start_date)
         end = date.fromisoformat(end_date)
-        key = f"{self.key}:{source}:cn:{start.year}"
-        if self.calendars.get(key) is None:
-            await self.get_calendar(source, start.year)
-        calendars:list = self.calendars.get(key)
-        if calendars is None:
-            return []
         trading_days = []
-        if calendars:
-            for calendar in calendars:
-                if calendar["is_trading_day"] == "1":
-                    calendar_date = date.fromisoformat(calendar["calendar_date"])
-                    if start <= calendar_date <= end:
-                        trading_days.append(calendar["calendar_date"])
-        return trading_days
+
+        for year in range(start.year,end.year + 1):
+            calendar = await self.get_calendar(source,year)
+
+            for day,is_trading_day in calendar.items():
+                calendar_date = date.fromisoformat(day)
+
+                if start <= calendar_date <= end and is_trading_day:
+                    trading_days.append(day)
+
+        return sorted(trading_days)
     #加载交易日历
     async def load_calendar(self, key: str) -> dict:
         async with RedisUtil() as redis:
