@@ -3,12 +3,17 @@ import asyncio
 from datetime import date, timedelta
 import json
 
+from ingestion.src.config import CONFIG
 from ingestion.src.source.bao.bao_stock import BaoStock
 from ingestion.src.utils.redis_util import RedisUtil
 
+from ingestion.src.utils.log_util import get_logger
+
+logger = get_logger(__name__)
+
 
 class TradeCalendarService:
-    CACHE_TTL = 3 * 24 * 60 * 60
+    CACHE_TTL = CONFIG["calendar"]["cache_days"] * 24 * 60 * 60
     key = f"stock:calendar"
     def __init__(self):
         self.calendars = {}
@@ -19,8 +24,10 @@ class TradeCalendarService:
         if key in self.calendars:
             return self.calendars[key]
         calendar = await self.load_calendar(key)
+        if calendar is not None:
+            logger.debug("交易日历Redis缓存命中: %s",key)
         if calendar is None:
-            print("缓存未命中，从BaoStock获取交易日历")
+            logger.info("交易日历缓存未命中，从BaoStock获取: %s",key)
             records = BaoStock().fetch_trade_dates(
                 f"{year}-01-01",
                 f"{year}-12-31"

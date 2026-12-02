@@ -1,5 +1,7 @@
 from prefect import task
 
+from ingestion.src.config import CONFIG
+
 from ingestion.src.constant.redis import RedisStream
 from ingestion.src.handler.handler_factory import HandlerFactory
 from ingestion.src.pulisher.impl.redis_stream_publisher import RedisStreamPublisher
@@ -12,7 +14,11 @@ from ingestion.src.source.bao.bao_stock import BaoStock
 from ingestion.src.task.task_generator import TaskGenerator
 from ingestion.src.utils.redis_util import RedisUtil
 
-@task(retries=3, retry_delay_seconds=[30, 60, 120])
+from ingestion.src.utils.log_util import get_logger
+
+logger = get_logger(__name__)
+
+@task(retries=CONFIG["retry"]["times"], retry_delay_seconds=CONFIG["retry"]["delays"])
 def fetch_daily(task:StockTask):
     factory = StockSourceFactory()
     params = task.params
@@ -28,8 +34,8 @@ def fetch_daily(task:StockTask):
 def deduplicate_daily(source:str,bars:list[DailyBar]):    
     handler = HandlerFactory.get(source=source,handler_type="deduplicate")
     result = handler.deduplicate(bars)
-    print("去重前:", len(bars))
-    print("去重后:", len(result))
+    logger.info("去重前: %s",len(bars))
+    logger.info("去重后: %s",len(result))
     return result
 
 @task
@@ -42,9 +48,9 @@ def validate_daily(source:str,bars:list[DailyBar]):
             handler.validate(bar)
             valid_bars.append(bar)
         except ValueError as e:
-            print(f"校验失败: {e}")
-    print("校验前:", len(bars))
-    print("校验后:", len(valid_bars))
+            logger.warning("校验失败: %s",e)
+    logger.info("校验前: %s",len(bars))
+    logger.info("校验后: %s",len(valid_bars))
     return valid_bars
 
 

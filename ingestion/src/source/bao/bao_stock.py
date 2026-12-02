@@ -9,6 +9,10 @@ from ingestion.src.source.bao.model.daily_bar import BaoDailyBar
 from ingestion.src.source.bao.model.stock_basic import BaoStockBasic
 from ingestion.src.source.stock_source import StockSource
 
+from ingestion.src.utils.log_util import get_logger
+
+logger = get_logger(__name__)
+
 class BaoStock(StockSource):
 
     def __init__(self):
@@ -60,7 +64,7 @@ class BaoStock(StockSource):
         rs = bs.query_history_k_data_plus(
             code=code, fields=fields, start_date=start_date, end_date=end_date
         )
-        print(f"BaoStock: query_daily_k_data {code} {start_date} {end_date} {rs.error_code} {rs.error_msg}")
+        logger.info("BaoStock: query_daily_k_data %s %s %s %s %s",code,start_date,end_date,rs.error_code,rs.error_msg)
         return rs
 
     def format_data(self, rs):

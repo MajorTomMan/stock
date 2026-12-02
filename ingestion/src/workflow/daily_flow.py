@@ -5,9 +5,15 @@ from zoneinfo import ZoneInfo
 
 from prefect import flow
 
+from ingestion.src.config import CONFIG
+
 from ingestion.src.task.stock_task import StockTask
 from ingestion.src.services.trade_calendar_service import TradeCalendarService
 from ingestion.src.workflow.daily_tasks import *
+
+from ingestion.src.utils.log_util import get_logger
+
+logger = get_logger(__name__)
 
 
 def generateKey(task: StockTask):
@@ -17,7 +23,7 @@ def generateKey(task: StockTask):
 def calculate_date_range(
     checkpoint: dict,
     latest_date: date,
-    interval_days: int = 90
+    interval_days: int = CONFIG["collection"]["interval_days"]
 ) -> dict:
     start_date = (
         date.fromisoformat(checkpoint["end_date"])
@@ -64,11 +70,11 @@ def check_trade_dates(trade_dates: list[str],bars: list) -> bool:
     unexpected_dates = actual_dates - expected_dates
 
     if missing_dates:
-        print(f"缺少行情日期: {sorted(missing_dates)}")
+        logger.warning("缺少行情日期: %s",sorted(missing_dates))
         return False
 
     if unexpected_dates:
-        print(f"存在异常行情日期: {sorted(unexpected_dates)}")
+        logger.warning("存在异常行情日期: %s",sorted(unexpected_dates))
         return False
 
     return True
@@ -78,8 +84,8 @@ def check_trade_dates(trade_dates: list[str],bars: list) -> bool:
 def stock_daily_flow(tasks: list[StockTask]):
     service = TradeCalendarService()
     latest_date = (
-        datetime.now(ZoneInfo("Asia/Shanghai")).date()
-        - timedelta(days=1)
+        datetime.now(ZoneInfo(CONFIG["scheduler"]["timezone"])).date()
+        - timedelta(days=CONFIG["collection"]["data_delay_days"])
     )
 
     failed_tasks = []
@@ -90,7 +96,7 @@ def stock_daily_flow(tasks: list[StockTask]):
             code = task.params["code"]
 
             if not check_checkpoint(task,latest_date):
-                print(f"{code}无需更新")
+                logger.info("%s无需更新",code)
                 continue
 
             trade_dates = asyncio.run(
@@ -102,7 +108,7 @@ def stock_daily_flow(tasks: list[StockTask]):
             )
 
             if not trade_dates:
-                print(f"{code}区间内无交易日")
+                logger.info("%s区间内无交易日",code)
                 continue
 
             data = fetch_daily.submit(task=task).result()
@@ -131,11 +137,11 @@ def stock_daily_flow(tasks: list[StockTask]):
                 "end_date": task.params["end_date"]
             }).result()
 
-            print(f"任务完成: {task.task_id}, 发布 {len(ids)} 条")
+            logger.info("任务完成: %s, 发布 %s 条",task.task_id,len(ids))
 
         except Exception as exc:
             failed_tasks.append(task.task_id)
-            print(f"任务失败: {task.task_id}, 原因: {exc}")
+            logger.exception("任务失败: %s, 原因: %s",task.task_id,exc)
 
     if failed_tasks:
         raise RuntimeError(f"存在采集失败的任务: {failed_tasks}")

@@ -2,6 +2,17 @@
 
 本模块负责 SZSE/SSE 主数据、官方日行情、BaoStock 未复权历史回填、PostgreSQL 市场数据与质量检查。HTTP 路由和只读查询已移至 `backend/python/`。**不包含**实时行情、交易或回测功能。
 
+## Prefect 日线采集配置
+
+当前 Prefect 日线流程从 `ingestion/config.toml` 读取初始化日期、增量窗口、股票数量上限、调度、重试、交易日历缓存及日志级别。在项目根目录运行：
+
+```bash
+python -m ingestion.src.workflow.daily_scheduler
+python -m unittest ingestion.tests.test_config_log -v
+```
+
+`task_limit = 0` 表示不限制股票数量；默认仍为 10 只。配置在进程导入时加载，修改后需重启 Runner。正式采集日志在 Prefect 运行上下文中发送至运行日志，独立执行时输出到终端。Prefect 自身的日志过滤仍由 Prefect 设置控制。Redis 连接配置暂时保持不变。
+
 ## 项目职责
 
 源码物理存放在 `src/`；安装后导入包和 CLI 入口仍使用 `stock_data`，例如 `python -m stock_data.cli ...`。

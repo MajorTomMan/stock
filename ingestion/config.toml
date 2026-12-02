@@ -1,0 +1,23 @@
+# 初始化采集区间和增量采集配置
+[collection]
+start_date = "2023-01-01"
+end_date = "2023-12-31"
+interval_days = 90
+task_limit = 10 # 0 表示不限制
+data_delay_days = 1
+
+[scheduler]
+name = "stock-daily-local"
+cron = "*/5 * * * *"
+timezone = "Asia/Shanghai"
+concurrency_limit = 1
+
+[calendar]
+cache_days = 3
+
+[retry]
+times = 3
+delays = [30, 60, 120]
+
+[logging]
+level = "INFO"

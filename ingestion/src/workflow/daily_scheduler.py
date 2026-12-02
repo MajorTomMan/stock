@@ -1,24 +1,39 @@
 from prefect import flow
 from prefect.schedules import Cron
 
+from ingestion.src.config import CONFIG
+
 from ingestion.src.workflow.daily_tasks import generate_tasks
 from ingestion.src.workflow.daily_flow import stock_daily_flow
+
+from ingestion.src.utils.log_util import get_logger
+
+logger = get_logger(__name__)
 
 
 @flow(name="stock-daily-scheduler")
 def stock_daily_scheduler():
-    tasks = generate_tasks("2023-01-01","2023-12-31")
-    stock_daily_flow(tasks=tasks[:10])
+    config = CONFIG["collection"]
+    tasks = generate_tasks(config["start_date"],config["end_date"])
+    limit = config["task_limit"]
+
+    if limit > 0:
+        tasks = tasks[:limit]
+
+    logger.info("本轮采集任务数量: %s",len(tasks))
+    stock_daily_flow(tasks=tasks)
 
 
 if __name__ == "__main__":
+    config = CONFIG["scheduler"]
+
     stock_daily_scheduler.serve(
-        name="stock-daily-local",
+        name=config["name"],
         schedules=[
             Cron(
-                "*/5 * * * *",
-                timezone="Asia/Shanghai"
+                config["cron"],
+                timezone=config["timezone"]
             )
         ],
-        global_limit=1
+        global_limit=config["concurrency_limit"]
     )
