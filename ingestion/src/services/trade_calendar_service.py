@@ -54,16 +54,15 @@ class TradeCalendarService:
         end = date.fromisoformat(end_date)
         trading_days = []
 
-        for year in range(start.year,end.year + 1):
-            calendar = await self.get_calendar(source,year)
+        while start <= end:
+            day = start.isoformat()
 
-            for day,is_trading_day in calendar.items():
-                calendar_date = date.fromisoformat(day)
+            if await self.is_trading_day(source,day):
+                trading_days.append(day)
 
-                if start <= calendar_date <= end and is_trading_day:
-                    trading_days.append(day)
+            start += timedelta(days=1)
 
-        return sorted(trading_days)
+        return trading_days
     #加载交易日历
     async def load_calendar(self, key: str) -> dict:
         async with RedisUtil() as redis:

@@ -6,7 +6,11 @@ from ingestion.src.pulisher.impl.redis_stream_publisher import RedisStreamPublis
 from ingestion.src.source.bao.model.daily_bar import DailyBar
 from ingestion.src.source.stock_source_factory import StockSourceFactory
 from ingestion.src.task.stock_task import StockTask
+import json
 
+from ingestion.src.source.bao.bao_stock import BaoStock
+from ingestion.src.task.task_generator import TaskGenerator
+from ingestion.src.utils.redis_util import RedisUtil
 
 @task(retries=3, retry_delay_seconds=[30, 60, 120])
 def fetch_daily(task:StockTask):
@@ -54,3 +58,47 @@ async def stock_daily_publish(data:list):
     for d in data:
         temp.append(DailyBar.to_dict(d))
     return await publisher.publish(temp)
+
+
+
+
+
+@task
+async def load_checkpoint(key: str) -> dict | None:
+    if not key:
+        raise ValueError("业务键不能为空")
+
+    async with RedisUtil() as redis:
+        result = await redis.get(key)
+
+        if result is None:
+            return None
+
+        return json.loads(result)
+
+
+@task
+async def save_checkpoint(key: str,checkpoint: dict):
+    if not key:
+        raise ValueError("业务键不能为空")
+
+    async with RedisUtil() as redis:
+        await redis.set(
+            key,
+            json.dumps(checkpoint,ensure_ascii=False)
+        )
+
+
+@task
+def generate_tasks(start_date: str,end_date: str) -> list[StockTask]:
+    bao = BaoStock()
+    stocks = bao.fetch_stock_basic()
+    result = []
+
+    for stock in stocks:
+        if stock.security_type == 1 and stock.status == 1:
+            result.append(stock)
+
+    return TaskGenerator.generate_daily_tasks(
+        result,start_date,end_date
+    )
