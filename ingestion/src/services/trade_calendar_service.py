@@ -16,16 +16,28 @@ class TradeCalendarService:
     # 用于获取交易日历
     async def get_calendar(self, source: str, year: int) -> dict:
         key = f"{self.key}:{source}:cn:{year}"
+        if key in self.calendars:
+            return self.calendars[key]
         calendar = await self.load_calendar(key)
         if calendar is None:
             print("缓存未命中，从BaoStock获取交易日历")
-            calendar = BaoStock().fetch_trade_dates(
+            records = BaoStock().fetch_trade_dates(
                 f"{year}-01-01",
                 f"{year}-12-31"
             )
-            await self.save_calendar(key, calendar)
-        if self.calendars.get(key) is None:
-            self.calendars[key] = calendar
+            if not records:
+                raise ValueError("交易日历为空")
+            calendar = {}
+
+            for record in records:
+                calendar[record["calendar_date"]] = (
+                    record["is_trading_day"] == "1"
+                )
+
+            await self.save_calendar(key,calendar)
+
+        self.calendars[key] = calendar
+
         return calendar
     # 用于判断是否是支持的交易日
     async def is_trading_day(self, source: str, day: str) -> bool:
