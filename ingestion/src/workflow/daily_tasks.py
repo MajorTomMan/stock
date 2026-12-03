@@ -4,7 +4,7 @@ from ingestion.src.config import CONFIG
 
 from ingestion.src.constant.redis import RedisStream
 from ingestion.src.handler.handler_factory import HandlerFactory
-from ingestion.src.pulisher.impl.redis_stream_publisher import RedisStreamPublisher
+from ingestion.src.publisher.impl.redis_stream_publisher import RedisStreamPublisher
 from ingestion.src.source.bao.model.daily_bar import DailyBar
 from ingestion.src.source.stock_source_factory import StockSourceFactory
 from ingestion.src.task.stock_task import StockTask

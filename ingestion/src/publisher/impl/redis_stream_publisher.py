@@ -2,7 +2,7 @@
 
 
 from ingestion.src.utils.redis_util import RedisUtil
-from ingestion.src.pulisher.message_publisher import MessagePublisher
+from ingestion.src.publisher.message_publisher import MessagePublisher
 import json
 
 from ingestion.src.utils.log_util import get_logger
@@ -12,7 +12,7 @@ logger = get_logger(__name__)
 class RedisStreamPublisher(MessagePublisher):
     def __init__(self, stream_name):
         self.stream_name = stream_name
-        self.redis_client = RedisUtil(password="4r$P9v&fL!sXj8@Qz2yD")
+        self.redis_client = RedisUtil()
     async def publish(self, messages:  list):
         # 将消息发布到 Redis Stream
         if  not isinstance(messages,list):

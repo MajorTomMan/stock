@@ -3,7 +3,7 @@
 from prefect.schedules import Cron
 
 from ingestion.src.task.stock_task import StockTask
-from ingestion.tests.test_checkpoint import stock_daily_flow
+from ingestion.scripts.checkpoint import stock_daily_flow
 
 
 tasks = [

@@ -1,5 +1,6 @@
 
 import json
+import os
 
 import redis.asyncio as redis
 from redis.exceptions import ResponseError
@@ -13,9 +14,12 @@ class RedisUtil:
         host: str = "localhost",
         port: int = 16379,
         username: str | None = None,
-        password: str | None = "4r$P9v&fL!sXj8@Qz2yD",
+        password: str | None = os.getenv("REDIS_PASSWORD"),
         db: int = 0,
     ):
+
+        if password is None:
+            raise ValueError("Redis password cannot be None for security reasons.")
         self.client = redis.Redis(
             host=host,
             port=port,

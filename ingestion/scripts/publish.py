@@ -6,7 +6,7 @@ from decimal import Decimal
 from prefect import flow, task
 
 from ingestion.src.model.daily_bar import DailyBar
-from ingestion.src.pulisher.impl.redis_stream_publisher import RedisStreamPublisher
+from ingestion.src.publisher.impl.redis_stream_publisher import RedisStreamPublisher
 from ingestion.src.source.bao.bao_stock import BaoStock
 from ingestion.src.source.bao.handler.deduplicate_handler import BaoDeduplicateHandler
 from ingestion.src.source.bao.handler.validate_handler import BaoValidateHandler

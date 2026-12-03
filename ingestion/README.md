@@ -14,7 +14,7 @@
 python -m pip install -r requirements.txt
 python -m ingestion.src.workflow.daily_scheduler     # 按 cron 定时运行
 python -m ingestion.deploy.local_daily               # 单只股票的本地调试入口
-python -m unittest ingestion.tests.test_config_log -v
+python -m unittest discover -s ingestion/tests/unit -t . -v
 ```
 
 依赖:Python 3.11 及以上;可访问的 Redis,默认 `localhost:16379`、db 0(见 `src/utils/redis_util.py`)。
@@ -56,7 +56,10 @@ python -m unittest ingestion.tests.test_config_log -v
 | `src/utils/`、`src/constant/` | Redis 封装、日志、常量 |
 | `src/config.py` | 加载并校验 `config.toml` |
 | `deploy/local_daily.py` | 本地调试入口 |
-| `tests/` | 单元测试 |
+| `tests/unit/` | 离线单元测试 |
+| `tests/contract/` | 消息契约测试(待补充) |
+| `tests/integration/` | Redis/数据库集成测试(待补充) |
+| `scripts/` | 手工运行的联调与演示脚本,可能访问真实服务 |
 
 ## 配置
 

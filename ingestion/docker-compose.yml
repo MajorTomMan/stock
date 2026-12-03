@@ -1,5 +1,10 @@
-name: backend  # Preserve the original Compose project/volume after moving directories.
+name: backend
 services:
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    ports: ["127.0.0.1:16379:6379"]
+    volumes: ["redis_data:/data"]
   postgres:
     image: postgres:18
     container_name: stock-postgres
@@ -10,8 +15,6 @@ services:
       POSTGRES_DB: stock
       TZ: Asia/Shanghai
       PGTZ: Asia/Shanghai
-    ports:
-      - "10007:5432"
     volumes:
       - postgres18_data:/var/lib/postgresql
     shm_size: 256mb
@@ -21,6 +24,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
-
+    ports: ["127.0.0.1:10007:5432"]
 volumes:
+  redis_data:
   postgres18_data:

@@ -1,3 +1,4 @@
+import unittest
 
 import json
 from datetime import date
@@ -88,7 +89,7 @@ def test_to_dict():
 
 
 # 测试 5：完整 JSON 往返转换
-def test_json_roundtrip():
+def test_json_roundtrip_with_nullable():
     original = BaoDailyBar(
         trade_date=date(2023, 1, 3),
         code="sh.600000",
@@ -163,12 +164,19 @@ def test_json_roundtrip():
 
 
 
+def load_tests(loader,tests,pattern):
+    for name,func in globals().items():
+        if name.startswith("test_") and callable(func):
+            tests.addTest(unittest.FunctionTestCase(func))
+    return tests
+
+
 if __name__ == "__main__":
     test_from_dict_basic()
     test_from_dict_nullable()
     test_bao_from_dict()
     test_to_dict()
-    test_json_roundtrip()
+    test_json_roundtrip_with_nullable()
     test_from_dict_date_object()
     test_from_dict_null_date()
     test_json_roundtrip()

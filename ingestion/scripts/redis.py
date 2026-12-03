@@ -2,7 +2,7 @@ import asyncio
 import pytest
 from ingestion.src.utils.redis_util import RedisUtil
 
-redis_util = RedisUtil(password="4r$P9v&fL!sXj8@Qz2yD")
+redis_util = RedisUtil()
 
 
 
