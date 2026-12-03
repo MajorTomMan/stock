@@ -1,16 +1,10 @@
 # Stockroom · Vue 3 行情网站（开发版）
 
+> 状态:界面已实现,但它依赖的后端 API **尚未实现**(见 [backend/python](../backend/python/README.md)),目前页面会显示空状态。最后核对:2026-12-03
+
 使用 Vue 3 + Vite + 原生 CSS / SVG，直接读取现有 PostgreSQL 行情 API：股票搜索、可翻页证券目录、详情、未复权日 K 线、成交量、已入库市场概览。**不使用模拟行情，不请求 BaoStock**。
 
 ## 启动
-
-第一个终端（仓库根目录；先按 [根 README](../README.md) 安装采集包并启动 PostgreSQL）：
-
-```bash
-python -m uvicorn market_api.app:app --app-dir backend/python --host 127.0.0.1 --port 8000
-```
-
-第二个终端：
 
 ```bash
 cd frontend
@@ -18,7 +12,7 @@ npm install
 npm run dev
 ```
 
-浏览器打开 http://127.0.0.1:5173 。开发代理将 `/api` 与 `/health` 转发到本机 8000 端口；无需改变原 API 或启用跨域。注意两个终端运行时都需要 PostgreSQL 容器正常启动。
+浏览器打开 http://127.0.0.1:5173 。开发代理将 `/api` 与 `/health` 转发到本机 8000 端口,所以需要有一个监听 8000 端口并提供约定接口的后端(接口清单见 [backend/python/README.md](../backend/python/README.md),目前尚未实现)。
 
 `npm run build` 生成 `frontend/dist/` 静态文件。只需 `npm install` 安装 Vue 3 与 Vite，无需配置 Pinia 或 Vue Router。本阶段仅提供开发服务器，不包含公网部署配置。请勿将数据库密码放到前端环境变量中。
 
@@ -48,4 +42,3 @@ src/
 - 图表下方展示当前可见时间区间最新 20 条日线明细（开、高、低、收、涨跌幅、成交量、成交额及来源）。
 - 红色为上涨，绿色为下跌；成交量单位股，成交额单位人民币元。
 - 没有行情或 API 无法访问时，会明确展示空状态，不生成模拟价格。
-- 网站目前依赖 `master` 已有的查询 API；与尚未合并的轻量质检 PR #2 无关，不阻塞日线查看。

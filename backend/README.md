@@ -1,24 +1,20 @@
-# Backend · 后端业务层
+# Backend · 落库与查询
 
-本目录只包含后端服务，不再承载采集任务或数据库初始化 CLI。
+> 状态:**设计阶段,本目录尚无可运行的服务。** 最后核对:2026-12-03
 
-| 模块 | 技术 | 职责 | 当前状态 |
-| --- | --- | --- | --- |
-| [python/](python/) | FastAPI | 只读 canonical 市场行情 API、市场查询 | 已实现 |
-| [java/](java/) | Spring Boot | 未来 M2 账户、订单、模拟成交、持仓、资金流水和事务 | 仅预留边界 |
+后端负责:
 
-Python 采集、行情写入、数据质量检查、Parquet 都在 [ingestion/](../ingestion/)。
+1. 消费采集端发布到 Redis Stream 的消息,按唯一键幂等落库(契约见 [MESSAGE_CONTRACT.md](../docs/MESSAGE_CONTRACT.md))。
+2. 持有 `market.*` 的 schema 与迁移,是其**唯一写入者**。
+3. 对照批次结果判定"采齐"。
+4. 提供只读行情 API 给前端。
+5. M2 起承载模拟交易(见 [java/](java/README.md))。
 
-```text
-市场源 → ingestion/ (Python) → PostgreSQL market 表
-                                     │
-                                 只读│
-                               backend/python/ → 前端
-                                     │
-                               backend/java/ (M2)
-                               只读行情、独立写交易表
-```
+实现语言**尚未决定**,见 [架构文档 D1](../docs/ARCHITECTURE.md#5-待决事项)。
 
-Java 不替代 Python 采集；M1 阶段依旧只有 FastAPI 运行。
+| 目录 | 状态 |
+| --- | --- |
+| [python/](python/README.md) | 仅占位(`market_api/__init__.py`),无应用代码 |
+| [java/](java/README.md) | 仅 README |
 
-详见 [Python API 启动说明](python/README.md) 和 [架构约定](../docs/ARCHITECTURE.md)。
+采集端在 [ingestion/](../ingestion/README.md),**不在**本目录。

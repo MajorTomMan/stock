@@ -1,173 +1,95 @@
-# Ingestion · Python 沪深 A 股数据采集
+# Ingestion · 采集端
 
-本模块负责 SZSE/SSE 主数据、官方日行情、BaoStock 未复权历史回填、PostgreSQL 市场数据与质量检查。HTTP 路由和只读查询已移至 `backend/python/`。**不包含**实时行情、交易或回测功能。
+> 状态:本文描述 `dev` 分支上的实际实现。最后核对:2026-12-03
 
-## Prefect 日线采集配置
+从数据源拉取 A 股日线,去重、校验后发布到 Redis Stream。**采集端不连接数据库**;落库由后端消费者负责(见 [架构文档](../docs/ARCHITECTURE.md))。
 
-当前 Prefect 日线流程从 `ingestion/config.toml` 读取初始化日期、增量窗口、股票数量上限、调度、重试、交易日历缓存及日志级别。在项目根目录运行：
+当前只支持一个数据源:BaoStock。不包含实时行情、交易或回测功能。
+
+## 运行
+
+在**仓库根目录**执行(导入路径为 `ingestion.src.*`):
 
 ```bash
-python -m ingestion.src.workflow.daily_scheduler
+python -m pip install -r requirements.txt
+python -m ingestion.src.workflow.daily_scheduler     # 按 cron 定时运行
+python -m ingestion.deploy.local_daily               # 单只股票的本地调试入口
 python -m unittest ingestion.tests.test_config_log -v
 ```
 
-`task_limit = 0` 表示不限制股票数量；默认仍为 10 只。配置在进程导入时加载，修改后需重启 Runner。正式采集日志在 Prefect 运行上下文中发送至运行日志，独立执行时输出到终端。Prefect 自身的日志过滤仍由 Prefect 设置控制。Redis 连接配置暂时保持不变。
+依赖:Python 3.11 及以上;可访问的 Redis,默认 `localhost:16379`、db 0(见 `src/utils/redis_util.py`)。
 
-## 项目职责
+## 流程
 
-源码物理存放在 `src/`；安装后导入包和 CLI 入口仍使用 `stock_data`，例如 `python -m stock_data.cli ...`。
+调度器 `stock_daily_scheduler` 按配置的 cron 触发,生成任务后交给 `stock_daily_flow`。对每只股票依次:
+
+1. **检查点**:读取 `stock:checkpoint:{source}:{dataset}:{code}:{adjust_flag}`,算出本次要采集的日期窗口。无检查点时用配置的起止日期;有检查点时从 `end_date + 1` 开始,窗口长度为 `interval_days`,上限为"今天 − `data_delay_days`"。窗口为空则跳过。
+2. **交易日**:通过交易日历服务取窗口内的应有交易日。窗口内没有交易日则跳过。
+3. **拉取**:调用数据源拉取日线,失败按配置重试。
+4. **去重**:按 `(source, code, trade_date, adjust_flag)` 去重。
+5. **校验**:见下。任何一条校验失败,整只股票的任务失败。
+6. **日期核对**:实际交易日必须与应有交易日完全一致,缺少或多出都算失败。
+7. **发布**:逐条写入 Redis Stream `stock:daily`,发布条数必须等于待发布条数。
+8. **推进检查点**:全部成功后才写检查点。
+
+单只股票失败不会中断其他股票;所有股票处理完后,如有失败任务,流程整体以异常结束并列出失败任务。
+
+### 校验规则
+
+代码与交易日期非空;开高低收非空且不为负;最高价不低于最低价;成交量、成交额不为负;**非停牌日**(`trade_status != 0`)的成交量与成交额非空。
+
+### 检查点语义
+
+检查点表示"**已发布**到哪个日期",**不表示已落库**。发布中途失败时检查点不推进,重试会重发已发布的部分,因此消费端必须按唯一键幂等写入。
+
+## 目录
 
 | 路径 | 作用 |
 | --- | --- |
-| `src/providers/` | 对接 BaoStock 与深交所，转换为统一模型 |
-| `src/ingestion.py` | 主数据同步、日快照、按股票分批回填 |
-| `src/database.py` | 数据存取、采集执行记录、数据质量问题 |
-| `src/migrations.py` | 数据表结构版本；由 CLI 自动执行 |
-| `backend/python/market_api/` | 独立的 FastAPI 路由和只读查询（不在本模块） |
-| `tests/` | 不依赖数据库或网络的单元测试 |
-| `data/raw/szse/` | 下载的原始 XLSX（本机生成，已被 Git 忽略） |
+| `src/workflow/` | Prefect 流程:`daily_scheduler.py`(调度入口)、`daily_flow.py`(单批流程)、`daily_tasks.py`(拉取、去重、校验、发布、检查点任务) |
+| `src/task/` | 任务模型与任务生成(按证券的上市、退市日期裁剪日期区间) |
+| `src/source/` | 数据源抽象与工厂;`bao/` 为 BaoStock 实现,含其数据模型与去重、校验处理器 |
+| `src/handler/` | 处理器抽象与工厂 |
+| `src/services/trade_calendar_service.py` | 交易日历(来自 BaoStock,按年缓存到 Redis) |
+| `src/pulisher/` | 消息发布抽象与 Redis Stream 实现(目录名拼写待更正为 `publisher`) |
+| `src/model/` | 公共数据模型 |
+| `src/utils/`、`src/constant/` | Redis 封装、日志、常量 |
+| `src/config.py` | 加载并校验 `config.toml` |
+| `deploy/local_daily.py` | 本地调试入口 |
+| `tests/` | 单元测试 |
 
-`market_daily_observation` 保存各来源原始规范化事实；`market_daily` 选择对外使用的日线。SZSE/SSE 官方来源优先级均为 10，BaoStock 为 50，同一天的 BaoStock 记录不会覆盖已选中的交易所官方记录。价格保留未复权形式；成交量为**股**，成交额为**元**；停牌记录中的 NULL 与 0 保持区别。
+## 配置
 
+[`config.toml`](config.toml) 在进程导入时加载,**修改后需重启**。
 
-股票基本资料采用历史化扩展表，不继续膨胀 `instrument`：
+| 配置项 | 含义 |
+| --- | --- |
+| `collection.start_date` / `end_date` | 首次采集区间。有检查点后按检查点推进 |
+| `collection.interval_days` | 单次采集窗口的天数 |
+| `collection.task_limit` | 每轮最多处理的股票数,`0` 为不限制 |
+| `collection.data_delay_days` | 最新可采日期 = 今天 − N 天 |
+| `scheduler.name` / `cron` / `timezone` | 调度名称、cron 表达式、时区 |
+| `scheduler.concurrency_limit` | 并发上限 |
+| `calendar.cache_days` | 交易日历在 Redis 的缓存天数 |
+| `retry.times` / `retry.delays` | 重试次数与每次间隔秒数,两者长度必须一致 |
+| `logging.level` | 日志级别 |
 
-- `share_capital_history`：按生效日期保存总股本、流通股本、自由流通股本，可用于后续市值与换手率计算。
-- `instrument_classification`：按分类体系、层级与有效期保存行业/分类历史，可同时容纳交易所、证监会、申万等不同体系。
-- 两张表都保留 `source`、可选 `raw_artifact_id` 与 `extra JSONB`，便于追踪来源和容纳源特有字段。
-- 当前 `instrument.industry` 继续作为轻量当前展示字段；历史与多体系分类以 `instrument_classification` 为准。
-- v2 migration 只新增表，不修改现有 `instrument`、日线、采集记录或已入库数据。当前仅建立结构和数据库写入接口，具体股本/分类数据源将在后续接入。
+当前仓库里的值是**调试配置**(cron 每 5 分钟、`task_limit = 10`、`end_date` 为 2023 年底),上线前需改为正式值。
 
-## 启动（已有数据库无需删除或重新初始化）
+## 发布的消息
 
-在 `ingestion/` 目录运行：
+当前向 `stock:daily` 发布的是未带信封的扁平 JSON(见 [消息契约](../docs/MESSAGE_CONTRACT.md) 第 2 节,v1 将加信封并拆分 `exchange` 与 `symbol`)。每条消息只有一个字段 `data`,值为 JSON 字符串;Decimal 与日期被序列化为字符串,缺失值为 `null`。
 
-```bash
-docker compose up -d
-python -m pip install -e .
-python -m stock_data.cli migrate
-```
+## 已知问题
 
-默认 PostgreSQL 连接 URL 为 `postgresql://major:majortom@127.0.0.1:10007/stock`。可通过 `DATABASE_URL` 覆盖；`RAW_DATA_DIR` 默认为 `./data/raw`，`HTTP_TIMEOUT_SECONDS` 默认为 40。参考 `.env.example`；CLI 不会自动读取该文件，需要使用环境变量或自行加载。
+这些是 `dev` 上真实存在的问题,按重要性排序,对应计划见 [INGESTION_DEVELOPMENT.md](../docs/INGESTION_DEVELOPMENT.md)。
 
-**重要：**现有 compose 的宿主机端口映射是 `10007:5432`，可能监听所有网络接口。API 示例默认仅监听本机；如需在不受信任的网络环境使用数据库，应单独限制数据库端口访问。Compose 已通过 `name: backend` 复用原项目名与命名卷；旧原始文件如仍在 `backend/data/`，请按 [架构说明](../docs/ARCHITECTURE.md#本地数据保护) 迁移。不要执行 `docker compose down -v`、`docker volume prune` 或 `git clean -fdx`。
-
-## 采集命令
-
-首次使用时同步深交所主数据：
-
-```bash
-python -m stock_data.cli sync-szse-master
-```
-
-包括当前 A 股列表、退市证券、股票简称变更。启动时自动调用尚未应用的 migration；重复执行主数据同步会 upsert。
-
-同步上交所主板 A 股、科创板以及已退市证券：
-
-```bash
-python -m stock_data.cli sync-sse-master
-```
-
-沪市主数据来自上交所股票列表查询接口，主板与科创板都会写入现有 `instrument` 表，分别标记为 `MAIN` / `STAR`；无需新增数据库表。
-
-
-先选 3 只股票验证历史日线：
-
-```bash
-python -m stock_data.cli bootstrap-baostock \
-  --start 1991-01-01 --end 2025-08-31 \
-  --codes 000001.SZ 000004.SZ 300001.SZ
-```
-
-深市按批回填（`--exchange SZSE` 是默认值，**保持相同日期范围**即可断点续跑）：
-
-```bash
-python -m stock_data.cli bootstrap-baostock \
-  --start 1991-01-01 --end 2025-08-31 \
-  --batch-size 50 --delay 10 --retries 1
-```
-
-沪市使用同一个回填命令，只需切换交易所：
-
-```bash
-python -m stock_data.cli bootstrap-baostock \
-  --exchange SSE \
-  --start 1990-12-19 --end 2025-08-31 \
-  --batch-size 50 --delay 10 --retries 1
-```
-
-BaoStock 会按交易所映射为 `sz.<code>` 或 `sh.<code>`。新的断点记录会同时保存 exchange；历史版本已经完成但没有 exchange 字段的断点继续按 SZSE 识别，不会因为本次改造重新跑一遍深市。
-
-
-`--batch-size` 默认 50，控制每次最多处理多少只**待完成**股票；`--delay` 控制股票间的等待秒数；`--retries` 控制单只股票失败后的额外重试次数。上述 10 秒是近期连接异常后的保守排查设置，**不是 BaoStock 官方限流阈值**。
-
-断点续跑只跳过**股票 + 实际查询日期区间完全匹配**、且 `ingestion_run.status=SUCCESS` 的任务。修改 `--end` 后会按新区间重新获取。必要时对指定股票加 `--force` 忽略检查点；正常续跑请勿使用。零行结果也可能被标记为成功，不能将该状态视为完整性校验。
-
-首次登录及断线重连最多尝试 4 次（等待 2、4、8 秒）；如服务端仍不可用，命令会退出，稍后重跑同一日期窗口即可；已完成股票和数据不会被清空。当前不支持多个进程同时回填同一窗口，也没有自动冷却调度器。
-
-导入**指定日期**的深交所官方日快照：
-
-```bash
-python -m stock_data.cli sync-szse-daily --date 2025-09-01
-```
-
-官方快照接口可能对部分历史日期返回空结果；当天无数据并不等于休市。请核实日期和原始文件，而不是自动将零行标记为历史行情完整。
-
-导入上交所**最新交易时段/交易日**的官方市场快照：
-
-```bash
-python -m stock_data.cli sync-sse-daily
-```
-
-上交所公开行情接口返回的是当前最新市场快照，因此该命令故意不提供 `--date`：它会读取响应中的实际市场日期后入库。历史缺口继续由 BaoStock 回填。重复运行同一交易日会按现有 observation/canonical upsert 逻辑更新，不会制造重复日线。
-
-
-## 深市按日期范围增量补近期行情
-
-已有 `sync-szse-daily` 只抓一天。以下命令会按日期逐天导入深交所官方快照，每次最多处理 30 个**尚未处理的工作日**：
-
-```bash
-python -m stock_data.cli sync-szse-range \
-  --start 2025-09-02 --end 2026-09-23 --batch-size 30 --delay 1
-```
-
-日期仅为示例；`--end` 请填要补到的已经结束的交易日。重复运行完全相同的命令，会依据现有 `ingestion_run` 成功记录跳过已处理日期并继续下一批；周末自动跳过，法定节假日由于尚无可靠交易日历仍会向来源请求。
-
-单日失败会记录在 `failed_dates`，其他日期仍会继续；命令最终以非零退出码结束，但此前成功入库的数据不会回滚。空结果列在 `empty_dates`，只表示该日没有获得可入库记录，**不能据此判定休市或历史覆盖完整**。默认会跳过已经请求过的空日期，避免续跑反复卡住；如需重新检查它们可加 `--retry-empty`，需要重抓整个窗口则加 `--force`。
-
-`--batch-size` 限制的是日期数量，不是股票数量。该命令只适用于 SZSE，因为当前 SSE 官方公开行情是最新市场快照，历史缺口继续由 BaoStock 回填。
-
-## Parquet 冷数据验证
-
-先不要删除 PostgreSQL 中的任何行情。可以把某一年的 canonical 日线导出成 Zstandard 压缩 Parquet，观察真实体积：
-
-```bash
-python -m stock_data.cli export-parquet --exchange SZSE --year 2025
-python -m stock_data.cli export-parquet --exchange SSE --year 2025
-```
-
-默认分别输出到 `data/archive/market_daily/szse/<year>.parquet` 和 `data/archive/market_daily/sse/<year>.parquet`，并打印行数、Parquet 大小、未压缩 Arrow 大小、压缩倍率和平均每行字节数。导出使用服务端游标分批读取，不会一次把整年数据加载进内存。
-
-当前只导出 canonical `market_daily`，不包含多来源 `market_daily_observation`、PostgreSQL 索引或原始交易所文件。这是冷热分层的可行性验证，不会修改数据库，也不会自动上传 R2。
-
-## 只读 API
-
-FastAPI 路由与只读 SQL 已迁移至 [backend/python/](../backend/python/)，本模块不再运行 HTTP 服务。接口保持原样，启动与请求说明详见对应 README。
-
-## 测试
-
-```bash
-python -m compileall -q src tests
-python -m unittest discover -s tests -v
-```
-
-## 轻量数据检查
-
-直接读取已经入库的日线与来源记录，不新增数据库表、审核状态或外部数据请求：
-
-```bash
-python -m stock_data.cli audit-daily --date 2025-09-01
-# 可选的只读 HTTP 质检入口见 backend/python/README.md
-```
-
-检查现有 OHLC 价格关系、负成交量/金额、SZSE 与 BaoStock 收盘价差异，以及官方最近一次成功导入的条数是否与数据库现存官方行数相同。最多显示前 100 条问题。未填充权威交易日历，所以“NO_DATA”只表示数据库没数据，不能据此判断是否休市或真实缺口；历史完整性检查留待日后真正需要时做。
+1. **Redis 密码硬编码在源码中**(`utils/redis_util.py` 与发布器各一处)。仓库为公开仓库,须视为已泄露:改为环境变量并轮换密码。
+2. **任务只包含在市股票**,退市证券不会被回填,历史数据有幸存者偏差。
+3. **一条校验失败会让整只股票任务失败,检查点不再推进**,没有隔离机制。
+4. **每个任务都重新登录 BaoStock**,全市场运行时开销大且脆弱。
+5. **发布逐条 XADD 且每次新建 Redis 连接并不关闭**。
+6. **Redis Stream 没有修剪策略**,消费者落后时内存会持续增长。
+7. 证券主数据与交易日历**没有发布**,后端目前拿不到。
+8. `ingestion/pyproject.toml` 为空,尚不能作为包安装。
+9. `docker-compose.yml` 位于本目录且只含 PostgreSQL,与"采集端不碰数据库"不符(ARCHITECTURE 的 D4)。

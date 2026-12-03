@@ -1,86 +1,93 @@
-# Stock · 分层与依赖约定
+# Stock · 架构与边界
 
-## 三个业务层
+> 状态:**现状 + 设计混合文档**。每个模块都标注了 `[已实现]` / `[部分]` / `[设计中]`。
+> 适用分支:`dev` · 最后核对:2026-12-03
 
-```text
-stock/
-├── ingestion/                    # Python · 市场数据采集与存储
-│   ├── src/                      # 源码物理目录；安装后包名为 stock_data
-│   │   ├── providers/            # SSE/SZSE/BaoStock 数据源
-│   │   ├── ingestion.py          # 采集任务及断点
-│   │   ├── database.py           # market 数据库操作
-│   │   ├── models.py             # 市场数据模型
-│   │   ├── migrations.py         # 当前数据库迁移
-│   │   ├── quality.py            # 数据质量检查
-│   │   ├── archive.py            # Parquet
-│   │   └── cli.py                # CLI 采集入口
-│   ├── tests/
-│   ├── pyproject.toml            # 可安装的 stock_data 包
-│   └── docker-compose.yml        # 本地开发 PG 环境，不是部署层
-├── backend/
-│   ├── python/
-│   │   └── market_api/
-│   │       ├── app.py            # FastAPI HTTP 路由
-│   │       └── queries.py        # 只读市场 SQL
-│   └── java/
-│       └── README.md             # M2 Spring Boot 交易领域预留
-├── frontend/                     # Vue 3 + Vite
-└── docs/
-```
+## 1. 核心决定
 
-## 边界
-
-- `ingestion/src/`（安装后逻辑包为 `stock_data`）：持有市场数据模型、provider、任务、质量、迁移和 market 数据库访问。**不得依赖 FastAPI 或 Java 服务**。
-- `backend/python/market_api`：只读市场 API 与查询 SQL；只依赖 `stock_data` 包，不执行采集任务。
-- `backend/java`：M2 再增加 Spring Boot；负责模拟账户、资金、订单、成交和持仓的一致性，不维护 Python 的行情采集代码。
-- `frontend`：通过 HTTP 消费 API，不连接 PostgreSQL、不请求采集来源。
-- 不建立空部署层，也不为了拆目录提前引入服务发现、消息总线等基础设施。
+**采集端不碰数据库。** 采集端只负责把清洗、校验后的数据发布到消息通道;后端消费消息并负责落库。
 
 ```text
-SSE / SZSE / BaoStock
+SSE / SZSE / BaoStock …
+          │ HTTP / SDK
+          ▼
+ ┌──────────────────┐
+ │ ingestion/       │  Python · Prefect                    [已实现:日线]
+ │ 拉取→去重→校验   │  不依赖数据库,不依赖后端
+ └────────┬─────────┘
+          │ 发布(契约见 MESSAGE_CONTRACT.md)
+          ▼
+ ┌──────────────────┐
+ │ Redis Stream     │  传输通道,不是存储                    [已实现:仅 stock:daily]
+ └────────┬─────────┘
+          │ 消费组读取,落库成功后才确认
+          ▼
+ ┌──────────────────┐
+ │ backend/ 消费者  │  唯一的 market.* 写入者               [设计中]
+ └────────┬─────────┘
+          ▼
+     PostgreSQL
           │
           ▼
-  ingestion/ (Python)
-          │ 写入 market 数据
-          ▼
-       PostgreSQL
-          │
-      ┌───┴────────────────┐
-      ▼                    ▼
- backend/python        backend/java (M2)
-   FastAPI             Spring Boot
-      │                    │
-      └─────────┬──────────┘
-                ▼
-            frontend/
+ ┌──────────────────┐        ┌──────────────┐
+ │ backend/ 查询 API│───────▶│ frontend/    │               [设计中]
+ └──────────────────┘        └──────────────┘
 ```
 
-## 数据一致性
+这样切分的理由:
 
-1. 市场来源记录写入 `market_daily_observation`，对外行情选择结果写入 `market_daily`；重构不修改 schema。
-2. 前端、历史回测和模拟盘最终共用 canonical 行情。
-3. Python 写 market 数据；未来 Java 独立写 trading 业务数据，不共同拥有一张业务表的写权限。
-4. 模拟撮合必须使用当时可获知的数据，遵守市场规则。
-5. 本次只重组仓库，不引入数据库重建、数据清理或导入重跑。
+- 采集端无状态,可以随时重跑、重放,不需要关心表结构。
+- 数据库 schema 与迁移只有一个所有者。
+- 落库失败不会拖垮抓取,抓取失败也不会污染数据库。
+- 两端只通过消息契约耦合,可以并行开发。
 
-## 本地数据保护
+## 2. 模块与边界
 
-旧版本可能在 `backend/data/` 保存了 Git 忽略的原始 XLSX、JSON 和归档文件。Git 提交只移动**已跟踪源码**，不会自动移动这些实际数据。
+| 模块 | 技术 | 状态 | 职责 | 禁止 |
+| --- | --- | --- | --- | --- |
+| `ingestion/` | Python、Prefect、BaoStock、Redis | 日线采集 `[已实现]`;主数据、日历、批次结果的发布 `[设计中]` | 从数据源拉取、去重、校验、发布消息;维护自己的采集检查点 | 连接 PostgreSQL;依赖后端代码 |
+| Redis Stream | Redis | `[部分]` | 采集端与后端之间的传输通道 | 作为长期存储 |
+| `backend/`(消费者 + API) | **待定,见 D1** | `[设计中]` | 消费消息、幂等落库、判定"采齐"、提供只读行情 API;持有 `market.*` 的 schema 与迁移 | 抓取外部数据源 |
+| `backend/java/` | Spring Boot | 仅 README | M2 起承担模拟交易(账户、订单、成交、持仓、资金流水)与事务一致性 | 与别的服务共同写同一张业务表 |
+| `frontend/` | Vue 3 + Vite | 界面 `[已实现]`,依赖的 API `[设计中]` | 通过 HTTP 消费后端 API | 直连数据库或消息通道 |
 
-如果 `ingestion/data/` 尚不存在，且确实有旧 `backend/data/`，可在仓库根目录手动执行：
+写权限原则:`market.*` 只有后端消费者一个写入者;`trading.*` 只有交易模块一个写入者。
 
-```bash
-if [ -d backend/data ] && [ ! -e ingestion/data ]; then
-  mv backend/data ingestion/data
-fi
-```
+## 3. 完整性由谁判定
 
-若目标目录已存在，先人工核对文件再合并，**不要强制覆盖**。这会让在 `ingestion/` 工作目录运行的现有 CLI 继续访问 `./data/raw` 和 `./data/archive`。
+采集端不碰数据库,所以它**无法**也**不应**宣布"某交易日已采齐"。分工如下:
 
-移动了 `backend/docker-compose.yml` 到 `ingestion/docker-compose.yml`，但显式使用 `name: backend`，以复用原 Compose 项目名、`stock-postgres` 容器和 `backend_postgres18_data` 命名卷（前提是旧环境使用默认 Compose 项目名）。用户若曾自定义 `COMPOSE_PROJECT_NAME` 或 `-p`，需要继续使用同一个值。
+1. 采集端每个批次结束时发布一条**批次结果**消息,声明"应发多少、实发多少、缺哪些及原因"。
+2. 后端落库后,用库中的实际行数对照批次结果,判定该批次与交易日是否采齐。
+3. 采集端的检查点只表示"已发布到哪里",**不等于已落库**。它只用于采集端自己断点续跑。
 
-**不要执行** `docker compose down -v`、`docker volume prune` 或 `git clean -fdx`。
+## 4. 数据一致性
 
-## 下一阶段
+1. 来源记录与最终行情分离:各来源的规范化事实进入 observation 层,对外使用的行情是 canonical 层。这是目标设计,`[设计中]`,具体表结构以后端迁移脚本为准。
+2. 前端、回测、模拟盘最终共用同一份 canonical 行情。
+3. 消息投递语义为**至少一次**,所以落库必须幂等(唯一键见契约)。
+4. 模拟撮合只能使用当时可获知的数据,遵守市场规则。
 
-M1 不启动 Java 服务。M2 再定义 Java 交易模型与接口契约、建立 Spring Boot 工程，Python 采集与 FastAPI 市场接口保持独立。
+## 5. 待决事项
+
+这些事项**尚未决定**。文档在这里如实记录,不预设答案。
+
+| 编号 | 问题 | 选项与影响 |
+| --- | --- | --- |
+| **D1** | 落库后端用什么实现? | **Spring Boot**:Java 提前到 M1,消费者成为第一个 Java 模块;FastAPI 只读 API 是否保留要一并决定;Python 量化需要读路径(见 D3)。**Python**:原有分工基本不变,Java 仍在 M2 引入。 |
+| **D2** | 早期文档记录过的 SSE/SZSE 官方主数据与日行情、名称历史、股本与分类历史表、observation/canonical 分层、Parquet 验证,在 `dev` 上没有对应实现,怎么处理? | 可能在其他分支,也可能已被替代。确认后:要么迁入新架构(采集端发布、后端落库),要么从文档中正式移除。 |
+| **D3** | 未来 Python 回测与指标如何读行情? | 只读数据库角色,或通过后端 API,或读 Parquet 导出。只要读路径确定,Python 就不需要写权限。 |
+| **D4** | PostgreSQL 与 Redis 的本地编排放在哪里? | 目前 `ingestion/docker-compose.yml` 只含 PostgreSQL,与"采集端不碰数据库"矛盾,应迁到中立目录(例如 `infra/`),并补上 Redis。迁移时必须保留 Compose 项目名 `backend` 与命名卷 `backend_postgres18_data`。 |
+
+## 6. 本地数据保护
+
+- 本地 PostgreSQL 数据位于命名卷 `backend_postgres18_data`(Compose 项目名固定为 `backend`)。迁移 Compose 文件时保持项目名不变,避免误建空卷。
+- `.gitignore` 忽略了 `data/`、`*.rdb`、`*.dump` 等本地数据,它们不会随提交移动。
+- **不要**执行 `docker compose down -v`、`docker volume prune`、`git clean -fdx`。
+- 早期版本可能在 `backend/data/` 留有被 Git 忽略的原始文件。若 `ingestion/data/` 不存在且确有旧目录,可手动移动;目标已存在时先人工核对再合并,不要强制覆盖。
+
+## 7. 不做什么
+
+- 不建立空的部署层,不为拆目录而提前引入服务发现、多消息总线等基础设施。
+- 采集端不引入数据库依赖,也不因此在采集端缓存业务数据。
+- 不在 M1 稳定前启动 Java 交易服务。
