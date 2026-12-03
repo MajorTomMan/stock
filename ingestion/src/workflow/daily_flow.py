@@ -127,7 +127,7 @@ def stock_daily_flow(tasks: list[StockTask]):
             if not check_trade_dates(trade_dates,validate):
                 raise ValueError("行情日期校验失败")
 
-            ids = stock_daily_publish.submit(validate).result()
+            ids = stock_daily_publish.submit(validate, task.params["batch_id"]).result()
 
             if len(ids) != len(validate):
                 raise RuntimeError("发布数量不一致")

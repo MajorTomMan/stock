@@ -6,6 +6,7 @@ import decimal
 from typing import get_args
 
 from ingestion.src.model.base_model import BaseModel
+from ingestion.src.utils.symbol_util import split_code
 @dataclass(slots=True)
 class DailyBar(BaseModel):
     """日线行情公共数据模型"""
@@ -27,6 +28,15 @@ class DailyBar(BaseModel):
     pct_change: Decimal | None = None # 涨跌幅，单位：%
 
 
+
+
+    def to_payload(self)-> dict:
+        result = split_code(self.code)
+        return {
+            "exchange": result[0],
+            "symbol": result[1]
+        }
+
     def to_fields(self):
         pass
 
@@ -39,3 +49,4 @@ class DailyBar(BaseModel):
                 yield field.name, self.trade_date.strftime("%Y-%m-%d")
             else:
                 yield field.name, getattr(self, field.name)
+

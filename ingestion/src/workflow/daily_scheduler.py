@@ -16,7 +16,7 @@ def stock_daily_scheduler():
     config = CONFIG["collection"]
     tasks = generate_tasks(config["start_date"],config["end_date"])
     limit = config["task_limit"]
-
+    batch_id = f"{source}-daily-{now:%Y%m%d-%H%M%S}"
     if limit > 0:
         tasks = tasks[:limit]
 

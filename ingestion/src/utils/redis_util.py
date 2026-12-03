@@ -172,3 +172,38 @@ class RedisUtil:
     async def set(self, key: str, value: str, ex: int | None = None):
         return await self.client.set(key,value,ex=ex)
 
+    async def stream_add_many(
+        self,
+        stream: str,
+        items: list[str],
+        batch_size: int = 500
+    ) -> list[str]:
+
+        if batch_size <= 0:
+            raise ValueError("批次大小必须大于0")
+
+        ids = []
+
+        async with self.client.pipeline(transaction=False) as pipe:
+            for index,item in enumerate(items,1):
+                pipe.xadd(stream,{"data":item})
+
+                if index % batch_size == 0:
+                    result = await pipe.execute()
+                    ids.extend(result)
+
+            if len(items) % batch_size != 0:
+                result = await pipe.execute()
+                ids.extend(result)
+
+        return ids
+
+
+    async def close(self):
+        await self.client.aclose()
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        await self.close()

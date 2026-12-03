@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "daily_bar.v1",
+  "type": "object",
+  "required": ["schema_version", "type", "source", "batch_id", "published_at", "payload"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "type": {"const": "daily_bar"},
+    "source": {"type": "string", "minLength": 1},
+    "batch_id": {"type": "string", "minLength": 1},
+    "published_at": {"type": "string", "format": "date-time"},
+    "payload": {
+      "type": "object",
+      "required": ["exchange", "symbol", "trade_date", "adjust_flag", "open", "high", "low", "close"],
+      "additionalProperties": false,
+      "properties": {
+        "exchange": {"enum": ["SSE", "SZSE"]},
+        "symbol": {"type": "string", "pattern": "^[0-9]{6}$"},
+        "trade_date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "adjust_flag": {"enum": [1, 2, 3]},
+        "open": {"$ref": "#/$defs/decimal"},
+        "high": {"$ref": "#/$defs/decimal"},
+        "low": {"$ref": "#/$defs/decimal"},
+        "close": {"$ref": "#/$defs/decimal"},
+        "pre_close": {"$ref": "#/$defs/decimalOrNull"},
+        "volume": {"type": ["integer", "null"], "minimum": 0},
+        "amount": {"$ref": "#/$defs/decimalOrNull"},
+        "pct_change": {"$ref": "#/$defs/decimalOrNull"},
+        "turnover_rate": {"$ref": "#/$defs/decimalOrNull"},
+        "trade_status": {"enum": [0, 1, null]},
+        "is_st": {"type": ["boolean", "null"]},
+        "pe_ttm": {"$ref": "#/$defs/decimalOrNull"},
+        "pb_mrq": {"$ref": "#/$defs/decimalOrNull"},
+        "ps_ttm": {"$ref": "#/$defs/decimalOrNull"},
+        "pcf_ncf_ttm": {"$ref": "#/$defs/decimalOrNull"}
+      }
+    }
+  },
+  "$defs": {
+    "decimal": {"type": "string", "pattern": "^-?\\d+(\\.\\d+)?$"},
+    "decimalOrNull": {"type": ["string", "null"], "pattern": "^-?\\d+(\\.\\d+)?$"}
+  }
+}
