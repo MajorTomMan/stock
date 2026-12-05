@@ -1,3 +1,6 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 from prefect import flow
 from prefect.schedules import Cron
 
@@ -16,9 +19,14 @@ def stock_daily_scheduler():
     config = CONFIG["collection"]
     tasks = generate_tasks(config["start_date"],config["end_date"])
     limit = config["task_limit"]
-    batch_id = f"{source}-daily-{now:%Y%m%d-%H%M%S}"
     if limit > 0:
         tasks = tasks[:limit]
+
+    # 同一轮运行的所有任务共用一个 batch_id
+    now = datetime.now(ZoneInfo(CONFIG["scheduler"]["timezone"]))
+    batch_id = f"bao-daily-{now:%Y%m%d-%H%M%S}"
+    for item in tasks:
+        item.params["batch_id"] = batch_id
 
     logger.info("本轮采集任务数量: %s",len(tasks))
     stock_daily_flow(tasks=tasks)

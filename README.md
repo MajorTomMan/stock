@@ -44,7 +44,7 @@ stock/
 在仓库根目录执行:
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -e .
 python -m ingestion.src.workflow.daily_scheduler
 ```
 

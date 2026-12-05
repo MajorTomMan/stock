@@ -4,5 +4,9 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = ["baostock==0.9.3", "pandas==2.2.2", "prefect==3.9.0", "redis", "jsonschema"]
 
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [tool.setuptools.packages.find]
 include = ["ingestion*"]

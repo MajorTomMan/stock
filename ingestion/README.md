@@ -11,13 +11,13 @@
 在**仓库根目录**执行(导入路径为 `ingestion.src.*`):
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -e .          # 依赖与包配置见仓库根目录的 pyproject.toml
 python -m ingestion.src.workflow.daily_scheduler     # 按 cron 定时运行
 python -m ingestion.deploy.local_daily               # 单只股票的本地调试入口
 python -m unittest discover -s ingestion/tests/unit -t . -v
 ```
 
-依赖:Python 3.11 及以上;可访问的 Redis,默认 `localhost:16379`、db 0(见 `src/utils/redis_util.py`)。
+依赖:Python 3.11 及以上;可访问的 Redis。连接参数来自环境变量 `REDIS_HOST`(默认 `localhost`)、`REDIS_PORT`(默认 `16379`)、`REDIS_USERNAME`、`REDIS_PASSWORD`(**必填**)、`REDIS_DB`(默认 `0`),见 `src/utils/redis_util.py` 与 `.env.example`。
 
 ## 流程
 
@@ -51,7 +51,7 @@ python -m unittest discover -s ingestion/tests/unit -t . -v
 | `src/source/` | 数据源抽象与工厂;`bao/` 为 BaoStock 实现,含其数据模型与去重、校验处理器 |
 | `src/handler/` | 处理器抽象与工厂 |
 | `src/services/trade_calendar_service.py` | 交易日历(来自 BaoStock,按年缓存到 Redis) |
-| `src/pulisher/` | 消息发布抽象与 Redis Stream 实现(目录名拼写待更正为 `publisher`) |
+| `src/publisher/` | 消息发布抽象与 Redis Stream 实现(批量发布 `Envelope`) |
 | `src/model/` | 公共数据模型 |
 | `src/utils/`、`src/constant/` | Redis 封装、日志、常量 |
 | `src/config.py` | 加载并校验 `config.toml` |
@@ -81,18 +81,18 @@ python -m unittest discover -s ingestion/tests/unit -t . -v
 
 ## 发布的消息
 
-当前向 `stock:daily` 发布的是未带信封的扁平 JSON(见 [消息契约](../docs/MESSAGE_CONTRACT.md) 第 2 节,v1 将加信封并拆分 `exchange` 与 `symbol`)。每条消息只有一个字段 `data`,值为 JSON 字符串;Decimal 与日期被序列化为字符串,缺失值为 `null`。
+向 `stock:daily` 发布的是契约 v1 的 `daily_bar` 消息(信封 + 载荷,`code` 已拆为 `exchange` 与 `symbol`,见 [消息契约](../docs/MESSAGE_CONTRACT.md))。每条消息只有一个字段 `data`,值为 JSON 字符串;Decimal 与日期序列化为字符串,缺失值为 `null`。Schema 见 `docs/contracts/daily_bar.v1.schema.json`,契约测试见 `tests/contract/`。
 
 ## 已知问题
 
 这些是 `dev` 上真实存在的问题,按重要性排序,对应计划见 [INGESTION_DEVELOPMENT.md](../docs/INGESTION_DEVELOPMENT.md)。
 
-1. **Redis 密码硬编码在源码中**(`utils/redis_util.py` 与发布器各一处)。仓库为公开仓库,须视为已泄露:改为环境变量并轮换密码。
+1. **凭据仍有残留**:PostgreSQL 的账号密码以明文出现在 `docker-compose.yml` 与 `.env.example`;Redis 旧密码虽已从源码移除,但仍在 git 历史中。仓库为公开仓库,须视为已泄露:确认 Redis 密码已轮换,PostgreSQL 密码改为 `${POSTGRES_PASSWORD}` 并轮换。
 2. **任务只包含在市股票**,退市证券不会被回填,历史数据有幸存者偏差。
 3. **一条校验失败会让整只股票任务失败,检查点不再推进**,没有隔离机制。
 4. **每个任务都重新登录 BaoStock**,全市场运行时开销大且脆弱。
-5. **发布逐条 XADD 且每次新建 Redis 连接并不关闭**。
+5. 检查点读写每次新建 Redis 连接(逻辑正确,全市场运行时开销偏大)。
 6. **Redis Stream 没有修剪策略**,消费者落后时内存会持续增长。
 7. 证券主数据与交易日历**没有发布**,后端目前拿不到。
-8. `ingestion/pyproject.toml` 为空,尚不能作为包安装。
+8. 依赖版本尚未全部固定(`redis` 未指定版本)。
 9. `docker-compose.yml` 位于本目录且只含 PostgreSQL,与"采集端不碰数据库"不符(ARCHITECTURE 的 D4)。

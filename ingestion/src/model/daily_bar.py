@@ -30,12 +30,13 @@ class DailyBar(BaseModel):
 
 
 
-    def to_payload(self)-> dict:
-        result = split_code(self.code)
-        return {
-            "exchange": result[0],
-            "symbol": result[1]
-        }
+    def to_payload(self) -> dict:
+        """生成契约 v1 的 daily_bar 载荷:code 拆为 exchange + symbol,去掉 code 与 source。"""
+        exchange, symbol = split_code(self.code)
+        data = asdict(self)
+        data.pop("code")
+        data.pop("source")
+        return {"exchange": exchange, "symbol": symbol, **data}
 
     def to_fields(self):
         pass

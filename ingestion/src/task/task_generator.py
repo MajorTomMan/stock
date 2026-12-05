@@ -36,8 +36,7 @@ class TaskGenerator:
                 params={
                     "code": stock.code,
                     "start_date": start.isoformat(),
-                    "end_date": end.isoformat(),    
-                    "batch_id": f"{stock.source}-daily-{start.isoformat()}-{end.isoformat()}"
+                    "end_date": end.isoformat()
                 }
             )
             tasks.append(task)

@@ -11,15 +11,21 @@ class RedisUtil:
 
     def __init__(
         self,
-        host: str = "localhost",
-        port: int = 16379,
+        host: str | None = None,
+        port: int | None = None,
         username: str | None = None,
-        password: str | None = os.getenv("REDIS_PASSWORD"),
-        db: int = 0,
+        password: str | None = None,
+        db: int | None = None,
     ):
+        # 在调用时才读取环境变量,而不是在模块导入时固定下来
+        host = host or os.getenv("REDIS_HOST", "localhost")
+        port = port if port is not None else int(os.getenv("REDIS_PORT", "16379"))
+        username = username or os.getenv("REDIS_USERNAME") or None
+        password = password or os.getenv("REDIS_PASSWORD")
+        db = db if db is not None else int(os.getenv("REDIS_DB", "0"))
 
-        if password is None:
-            raise ValueError("Redis password cannot be None for security reasons.")
+        if not password:
+            raise ValueError("未设置 REDIS_PASSWORD,出于安全原因不允许无密码连接。")
         self.client = redis.Redis(
             host=host,
             port=port,
@@ -197,13 +203,3 @@ class RedisUtil:
                 ids.extend(result)
 
         return ids
-
-
-    async def close(self):
-        await self.client.aclose()
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, exc_type, exc, tb):
-        await self.close()

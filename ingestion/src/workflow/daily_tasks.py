@@ -15,7 +15,7 @@ from ingestion.src.task.task_generator import TaskGenerator
 from ingestion.src.utils.redis_util import RedisUtil
 
 from ingestion.src.utils.log_util import get_logger
-from ingestion.src.publisher.message_publisher import Envelope
+from ingestion.src.model.envelope import Envelope
 logger = get_logger(__name__)
 
 @task(retries=CONFIG["retry"]["times"], retry_delay_seconds=CONFIG["retry"]["delays"])
@@ -57,18 +57,14 @@ def validate_daily(source:str,bars:list[DailyBar]):
 
 @task
 async def stock_daily_publish(bars, batch_id):
-    if not isinstance(bars,list):
+    if not isinstance(bars, list):
         raise TypeError("只接受List格式")
-    publisher = RedisStreamPublisher(stream_name=RedisStream.Name)
-    temp = []
-    for d in bars:
-        envelope = Envelope(data=d, batch_id=batch_id, source=d.source)
-        temp.append(envelope)
+    envelopes = [
+        Envelope(type="daily_bar", source=bar.source, batch_id=batch_id, payload=bar.to_payload())
+        for bar in bars
+    ]
     async with RedisStreamPublisher(stream_name=RedisStream.Name) as publisher:
-        return await publisher.publish(temp)
-
-
-
+        return await publisher.publish(envelopes)
 
 
 @task
