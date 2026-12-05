@@ -4,6 +4,8 @@ from decimal import Decimal
 from typing import Self, get_args
 import json
 
+from ingestion.src.utils.symbol_util import SymbolUtil
+
 
 @dataclass(slots=True)
 class BaseModel:
@@ -57,3 +59,13 @@ class BaseModel:
     @classmethod
     def from_json(cls, json_str: str) -> Self:
         return cls.from_dict(json.loads(json_str))
+
+    def to_payload(cls) -> dict:
+        exchange, symbol = SymbolUtil.split_code(cls.code)
+        data = asdict(cls)
+        data.pop("code")
+        data.pop("source")
+        return {"exchange": exchange, "symbol": symbol, **data}
+
+    def to_fields(cls):
+        pass

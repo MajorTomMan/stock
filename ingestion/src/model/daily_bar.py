@@ -1,12 +1,9 @@
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
-from dataclasses import asdict, dataclass, fields
-import json
-import decimal
-from typing import get_args
-
+from dataclasses import  dataclass, fields
 from ingestion.src.model.base_model import BaseModel
-from ingestion.src.utils.symbol_util import split_code
+
+
 @dataclass(slots=True)
 class DailyBar(BaseModel):
     """日线行情公共数据模型"""
@@ -26,20 +23,6 @@ class DailyBar(BaseModel):
     volume: int | None = None         # 成交量，单位：股
     amount: Decimal | None = None     # 成交金额，单位：元（CNY）
     pct_change: Decimal | None = None # 涨跌幅，单位：%
-
-
-
-
-    def to_payload(self) -> dict:
-        """生成契约 v1 的 daily_bar 载荷:code 拆为 exchange + symbol,去掉 code 与 source。"""
-        exchange, symbol = split_code(self.code)
-        data = asdict(self)
-        data.pop("code")
-        data.pop("source")
-        return {"exchange": exchange, "symbol": symbol, **data}
-
-    def to_fields(self):
-        pass
 
 
 
