@@ -15,5 +15,11 @@ class RedisStreamPublisher(MessagePublisher):
 
     @classmethod
     async def publish(cls, stream_name: str, data: list):
+        items = []
+        try:
+            for d in data:
+                items.append(d.to_json())
+        except:
+            raise ValueError("存进Redis的数据需要先转为Json")
         async with RedisUtil() as redis:
-            return await redis.stream_add_many(stream_name, data)
+            return await redis.stream_add_many(stream_name, items)

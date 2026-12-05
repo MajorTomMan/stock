@@ -11,7 +11,7 @@
 在**仓库根目录**执行(导入路径为 `ingestion.src.*`):
 
 ```bash
-python -m pip install -e .          # 依赖与包配置见仓库根目录的 pyproject.toml
+python -m pip install -r ingestion/requirements.txt
 python -m ingestion.src.workflow.daily_scheduler     # 按 cron 定时运行
 python -m ingestion.deploy.local_daily               # 单只股票的本地调试入口
 python -m unittest discover -s ingestion/tests/unit -t . -v
@@ -62,6 +62,8 @@ python -m unittest discover -s ingestion/tests/unit -t . -v
 | `scripts/` | 手工运行的联调与演示脚本,可能访问真实服务 |
 
 ## 配置
+
+首次运行前,将 `ingestion/.env.example` 复制为 `ingestion/.env`,填写真实 Redis 密码。采集包导入时统一加载该文件,不依赖当前工作目录;外部环境变量优先于 `.env`。不要提交真实 `.env`。
 
 [`config.toml`](config.toml) 在进程导入时加载,**修改后需重启**。
 

@@ -1,10 +1,4 @@
 
-
-
-
-
-
-
 from ingestion.src.source.bao.bao_stock import BaoStock
 from ingestion.src.source.bao.model.stock_basic import BaoStockBasic
 
