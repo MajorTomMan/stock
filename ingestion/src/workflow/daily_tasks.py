@@ -63,8 +63,7 @@ async def stock_daily_publish(bars, batch_id):
         Envelope(type="daily_bar", source=bar.source, batch_id=batch_id, payload=bar.to_payload())
         for bar in bars
     ]
-    async with RedisStreamPublisher(stream_name=RedisStream.Name) as publisher:
-        return await publisher.publish(envelopes)
+    return await RedisStreamPublisher.publish(RedisStream.Name, envelopes)
 
 
 @task

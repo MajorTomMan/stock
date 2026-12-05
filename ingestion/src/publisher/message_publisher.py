@@ -5,10 +5,10 @@ from ingestion.src.model.envelope import Envelope
 
 
 class MessagePublisher(ABC):
-    """消息发布器抽象接口。"""
 
+    @classmethod
     @abstractmethod
-    async def publish(self, envelopes: Sequence[Envelope]) -> list[str]:
+    async def publish(cls, stream_name: str, data: Sequence[Envelope]) -> list[str]:
         """发布一批消息。
 
         Args:
