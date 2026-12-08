@@ -5,6 +5,8 @@ from dataclasses import fields
 import json
 
 from ingestion.src.source.bao.model.daily_bar import BaoDailyBar
+from ingestion.src.source.bao.model.miniutes_bar import BaoMinuteBar
+from ingestion.src.source.bao.model.period_bar import BaoPeriodBar
 from ingestion.src.source.bao.model.stock_basic import BaoStockBasic
 from ingestion.src.constant.dict import STOCK_FIELDS
 from ingestion.src.model.base_model import BaseModel
@@ -15,8 +17,10 @@ T = TypeVar("T", bound=BaseModel)
 class ModelMapper:
 
     MAPPINGS = {
-        BaoDailyBar: STOCK_FIELDS.get("bao").get("daily"),
-        BaoStockBasic: STOCK_FIELDS.get("bao").get("stock_basic"),
+        BaoDailyBar: STOCK_FIELDS["bao"]["daily"],
+        BaoPeriodBar: STOCK_FIELDS["bao"]["period"],
+        BaoMinuteBar: STOCK_FIELDS["bao"]["minute"],
+        BaoStockBasic: STOCK_FIELDS["bao"]["stock_basic"],
     }
 
     # 将符合字段命名的数据转换为模型

@@ -60,6 +60,7 @@ class BaoStock(StockSource):
 
     def query_stock_basic(self,code:str = None):
         bs.query_stock_basic(code)
+        
     # 默认为d，
     # 日k线；d=日k线、w=周、m=月、5=5分钟、
     # 15=15分钟、30=30分钟、60=60分钟k线数据，

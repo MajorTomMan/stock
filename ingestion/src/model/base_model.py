@@ -1,14 +1,18 @@
 from dataclasses import dataclass, asdict, fields
 from datetime import date
 from decimal import Decimal
-from typing import Self, get_args
+from typing import ClassVar, Self, get_args
 import json
 
+from ingestion.src.constant.dict import STOCK_FIELDS
 from ingestion.src.utils.symbol_util import SymbolUtil
 
 
 @dataclass(slots=True)
 class BaseModel:
+
+    FIELD_SOURCE: ClassVar[str] = ""
+    FIELD_GROUP: ClassVar[str] = ""
 
     @classmethod
     def to_dict(cls, instance) -> dict:
@@ -67,5 +71,16 @@ class BaseModel:
         data.pop("source")
         return {"exchange": exchange, "symbol": symbol, **data}
 
-    def to_fields(cls):
-        pass
+    @classmethod
+    def to_fields(cls) -> str:
+        basic = STOCK_FIELDS["basic"].get(cls.FIELD_GROUP, {})
+        mapping = STOCK_FIELDS[cls.FIELD_SOURCE][cls.FIELD_GROUP]
+
+        merged = {**basic, **mapping}
+
+        result = []
+        for f in fields(cls):
+            if f.name in merged:
+                result.append(merged[f.name])
+
+        return ",".join(result)
