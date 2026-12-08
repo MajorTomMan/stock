@@ -16,12 +16,16 @@ logger = get_logger(__name__)
 class BaoStock(StockSource):
 
     def __init__(self):
-         self.login()
-
+        self.login()
 
     def __del__(self):
-         self.logout()
+        self.logout()
 
+    def fetch_daily(self, code, start_date, end_date):
+        result = self.query_k_line(
+            code=code,frequency="d",start_date=start_date, end_date=end_date
+        )
+        return self.parse_daily_bars(self.format_data(result))
 
     def fetch_trade_dates(self, start_date: str, end_date: str) -> list[dict]:
         result = bs.query_trade_dates(
@@ -30,13 +34,15 @@ class BaoStock(StockSource):
         )
         return self.format_data(result).to_dict(orient="records")
 
-
-    def fetch_daily(self, code, start_date, end_date):
-            result = self.query_daily_k_data(code=code, start_date=start_date, end_date=end_date)
-            return self.parse_daily_bars(self.format_data(result))
+    def fetch_k_line(self, code, frequency, start_date, end_date):
+        result = self.query_k_line(
+            code=code, frequency=frequency, start_date=start_date, end_date=end_date
+        )
+        return self.parse_daily_bars(self.format_data(result))
 
     def fetch_basic(self,code:str = None):
-        result = self
+        
+
 
     def login_with_name(self, username: str, password: str):
         return bs.login(username=username, password=password)
@@ -53,18 +59,15 @@ class BaoStock(StockSource):
     def logout(self):
         return bs.logout()
 
-
-
     def query_stock_basic(self,code:str = None):
-            bs.query_stock_basic(code)
-         
+        bs.query_stock_basic(code)
 
-    def query_daily_k_data(self, code: str, start_date: str, end_date: str):
+    def query_k_line(self, code: str, frequency:str, start_date: str, end_date: str):
         fields = BaoDailyBar.to_fields()
         rs = bs.query_history_k_data_plus(
-            code=code, fields=fields, start_date=start_date, end_date=end_date
+            code=code,frequency=frequency, fields=fields, start_date=start_date, end_date=end_date
         )
-        logger.info("BaoStock: query_daily_k_data %s %s %s %s %s",code,start_date,end_date,rs.error_code,rs.error_msg)
+        logger.info("BaoStock: query_k_line %s %s %s %s %s",code,start_date,end_date,rs.error_code,rs.error_msg)
         return rs
 
     def format_data(self, rs):
@@ -80,18 +83,15 @@ class BaoStock(StockSource):
         records = df.to_dict(orient="records")
         return ModelMapper.convert_list(BaoDailyBar, records)
 
-
-    
     def fetch_stock_basic(self, code: str = "") -> list[BaoStockBasic]:
         stocks = self.format_data(
             bs.query_stock_basic(code=code)
         ).to_dict(orient="records")
         return ModelMapper.convert_list(BaoStockBasic, stocks)
-        
-    def fetch_stock_list(self, trade_date: str) -> list[StockBasic]:
-            stocks = self.format_data(bs.query_all_stock(trade_date))
-            return stocks.to_dict(orient="records")
 
+    def fetch_stock_list(self, trade_date: str) -> list[StockBasic]:
+        stocks = self.format_data(bs.query_all_stock(trade_date))
+        return stocks.to_dict(orient="records")
 
     def _decimal(self,value: object) -> Decimal | None:
         """Preserve source precision and distinguish missing values from zero."""
@@ -101,7 +101,6 @@ class BaoStock(StockSource):
         if text.lower() in {"", "nan", "none", "null"}:
             return None
         return Decimal(text)
-
 
     def _integer(self,value: object) -> int | None:
         number = self._decimal(value)
