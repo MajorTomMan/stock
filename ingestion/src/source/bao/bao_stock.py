@@ -33,10 +33,6 @@ class BaoStock(StockSource):
 
     def fetch_k_line(self, code: str, target_class: type[T], frequency: str, start_date: str, end_date: str) -> list[T]:
         frequency = frequency.lower()
-        groups = {"d": "daily", "w": "period", "m": "period",
-                  "5": "minute", "15": "minute", "30": "minute", "60": "minute"}
-        if groups.get(frequency) != target_class.FIELD_GROUP or frequency not in groups:
-            raise ValueError(f"K线频率与模型不匹配: {frequency}, {target_class.__name__}")
         result = self.query_k_line(
             code=code, frequency=frequency,target_class=target_class, start_date=start_date, end_date=end_date
         )

@@ -12,13 +12,13 @@ SSE / SZSE / BaoStock …
           │ HTTP / SDK
           ▼
  ┌──────────────────┐
- │ ingestion/       │  Python · Prefect                    [已实现:日线]
+ │ ingestion/       │  Python · Prefect                    [开发中]
  │ 拉取→去重→校验   │  不依赖数据库,不依赖后端
  └────────┬─────────┘
           │ 发布(契约见 MESSAGE_CONTRACT.md)
           ▼
  ┌──────────────────┐
- │ Redis Stream     │  传输通道,不是存储                    [已实现:仅 stock:daily]
+ │ Redis Stream     │  传输通道,不是存储                    [部分]
  └────────┬─────────┘
           │ 消费组读取,落库成功后才确认
           ▼
@@ -45,7 +45,7 @@ SSE / SZSE / BaoStock …
 
 | 模块 | 技术 | 状态 | 职责 | 禁止 |
 | --- | --- | --- | --- | --- |
-| `ingestion/` | Python、Prefect、BaoStock、Redis | 日线采集 `[已实现]`;主数据、日历、批次结果的发布 `[设计中]` | 从数据源拉取、去重、校验、发布消息;维护自己的采集检查点 | 连接 PostgreSQL;依赖后端代码 |
+| `ingestion/` | Python、Prefect、BaoStock、Redis | K 线与证券基础信息采集 `[开发中]`;日历、批次结果的发布 `[设计中]` | 从数据源拉取、去重、校验、发布消息;维护自己的采集检查点 | 连接 PostgreSQL;依赖后端代码 |
 | Redis Stream | Redis | `[部分]` | 采集端与后端之间的传输通道 | 作为长期存储 |
 | `backend/`(消费者 + API) | **待定,见 D1** | `[设计中]` | 消费消息、幂等落库、判定"采齐"、提供只读行情 API;持有 `market.*` 的 schema 与迁移 | 抓取外部数据源 |
 | `backend/java/` | Spring Boot | 仅 README | M2 起承担模拟交易(账户、订单、成交、持仓、资金流水)与事务一致性 | 与别的服务共同写同一张业务表 |

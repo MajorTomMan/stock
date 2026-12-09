@@ -8,8 +8,8 @@
 
 | 模块 | 技术 | 状态 |
 | --- | --- | --- |
-| [ingestion/](ingestion/README.md) | Python、Prefect、BaoStock、Redis | 日线采集流程已实现;**不连接数据库** |
-| 消息通道 | Redis Stream | 仅 `stock:daily`;完整契约为草案 |
+| [ingestion/](ingestion/README.md) | Python、Prefect、BaoStock、Redis | K 线与证券基础信息采集开发中;**不连接数据库** |
+| 消息通道 | Redis Stream | 已有 `stock:daily` 与证券基础信息流;契约为草案 |
 | 后端消费者(落库) | 待定 | 未实现 |
 | [backend/python/](backend/python/README.md) | FastAPI | 仅占位,尚无应用代码 |
 | [backend/java/](backend/java/README.md) | Spring Boot | 仅 README |
@@ -44,9 +44,11 @@ stock/
 在仓库根目录执行:
 
 ```bash
-python -m pip install -e .
+python -m pip install -r ingestion/requirements.txt
 python -m ingestion.src.workflow.daily_scheduler
 ```
+
+首次运行前,将 `ingestion/.env.example` 复制为 `ingestion/.env`,填写 Redis 密码。
 
 调度与采集参数在 [`ingestion/config.toml`](ingestion/config.toml)。详细说明与已知问题见 [ingestion/README.md](ingestion/README.md)。
 
@@ -66,8 +68,8 @@ npm run dev
 
 - [架构、边界与待决事项](docs/ARCHITECTURE.md)
 - [消息契约(采集端 ⇄ 后端)](docs/MESSAGE_CONTRACT.md)
-- [长期规划 M1–M4 与 M1 真实进度](docs/ROADMAP.md)
-- [采集端分阶段开发](docs/INGESTION_DEVELOPMENT.md)
+- [长期规划 M1–M4](docs/ROADMAP.md)
+- [分阶段目标与收尾标准](docs/IMPLEMENTATION_PLAN.md)
 - [采集端 README](ingestion/README.md)
 
 ## 注意
