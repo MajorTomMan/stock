@@ -35,4 +35,4 @@ class BaoPeriodBar(PeriodBar):
     # 涨跌幅 = (区间末收盘价 - 区间首日前收盘价) / 区间首日前收盘价 × 100%
     pct_change: Decimal | None = None  # 精度6位小数，单位：%
     
-    frequency:str = "d"
+    frequency:str = ""

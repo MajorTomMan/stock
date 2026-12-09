@@ -5,7 +5,7 @@ from dataclasses import fields
 import json
 
 from ingestion.src.source.bao.model.daily_bar import BaoDailyBar
-from ingestion.src.source.bao.model.miniutes_bar import BaoMinuteBar
+from ingestion.src.source.bao.model.minute_bar import BaoMinuteBar
 from ingestion.src.source.bao.model.period_bar import BaoPeriodBar
 from ingestion.src.source.bao.model.stock_basic import BaoStockBasic
 from ingestion.src.constant.dict import STOCK_FIELDS

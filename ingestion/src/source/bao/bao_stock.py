@@ -34,7 +34,7 @@ class BaoStock(StockSource):
         result = self.query_k_line(
             code=code, frequency=frequency,target_class=target_class, start_date=start_date, end_date=end_date
         )
-        return self.parse_bars(BaoPeriodBar,self.format_data(result))
+        return self.parse_bars(target_class,self.format_data(result))
 
     def fetch_basic(self,code:str = None):
         pass

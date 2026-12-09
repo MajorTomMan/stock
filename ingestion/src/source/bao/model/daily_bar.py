@@ -25,24 +25,3 @@ class BaoDailyBar(DailyBar):
     pb_mrq: Decimal | None = None         # 市净率 MRQ，基于最近报告期净资产
     ps_ttm: Decimal | None = None         # 市销率 TTM，基于最近12个月营业收入
     pcf_ncf_ttm: Decimal | None = None    # 市现率 TTM，基于最近12个月净现金流
-
-    @classmethod
-    def to_fields(cls) -> str:
-        mapping = STOCK_FIELDS["bao"]["daily"]
-        basic = STOCK_FIELDS["basic"]["daily"]
-        result = []
-
-        for f in fields(cls):
-            if f.name == "source":
-                continue
-
-            if f.name in mapping:
-                name = mapping[f.name]
-            elif f.name in basic:
-                name = basic[f.name]
-            else:
-                name = f.name
-
-            result.append(name)
-
-        return ",".join(result)
