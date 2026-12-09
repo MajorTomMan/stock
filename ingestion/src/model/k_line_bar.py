@@ -20,3 +20,13 @@ class KLineBar(BaseModel):
     # ===== 成交信息 =====
     volume: int | None = None             # 成交量，单位：股
     amount: Decimal | None = None          # 成交额，单位：元
+
+
+    def unique_key(self) -> tuple:
+        return (
+            self.source,
+            self.code,
+            self.trade_date,
+            self.frequency,
+            self.adjust_flag
+        )

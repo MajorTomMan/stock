@@ -11,3 +11,10 @@ class BaoMinuteBar(BaoKLineBar):
 
     # ===== 基础信息 =====
     trade_time: str | None = None  # 交易时间，YYYYMMDDHHMMSSsss
+
+
+    def unique_key(self) -> tuple:
+        return (
+            *super(BaoMinuteBar, self).unique_key(),
+            self.trade_time
+        )

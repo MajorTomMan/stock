@@ -100,3 +100,28 @@ STOCK_FIELDS = {
         },
     },
 }
+
+VALIDATE_RULE = {
+    "bao": {
+        "basic": {
+            "code": ["required"],
+            "trade_date": ["required"],
+            "open": ["required", "non_negative"],
+            "high": ["required", "non_negative", {"compare": "low"}],
+            "low": ["required", "non_negative"],
+            "close": ["required", "non_negative"],
+            "volume": ["non_negative"],
+            "amount": ["non_negative"],
+        },
+        "daily": {},
+        "period": {
+            "volume": ["required"],
+            "amount": ["required"],
+        },
+        "minute": {
+            "trade_time": ["required"],
+            "volume": ["required"],
+            "amount": ["required"],
+        }
+    }
+}
