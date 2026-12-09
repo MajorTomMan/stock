@@ -3,3 +3,4 @@ pandas==2.2.2
 prefect==3.9.0
 redis
 python-dotenv
+jsonschema

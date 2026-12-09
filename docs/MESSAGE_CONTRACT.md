@@ -70,6 +70,7 @@ v1 的改动:
 | `exchange` | string | 否 | 新增 | `SSE` / `SZSE`。由 BaoStock 的 `sh` / `sz` 前缀映射 |
 | `symbol` | string | 否 | 新增 | 6 位代码,保留前导零 |
 | `trade_date` | date | 否 | 是 | 交易日 |
+| `frequency` | string | 否 | 是 | 日线固定为 `d`，v1 新增可选字段，旧消息可省略 |
 | `adjust_flag` | int | 否 | 是 | 复权口径:1 后复权,2 前复权,3 不复权。当前只采集 3 |
 | `open` / `high` / `low` / `close` | decimal | 否 | 是 | 元/股 |
 | `pre_close` | decimal | 是 | 是 | 前收盘价,元/股 |
@@ -95,6 +96,7 @@ v1 的改动:
     "symbol": "600000",
     "trade_date": "2023-01-03",
     "adjust_flag": 3,
+    "frequency": "d",
     "open": "10.00", "high": "10.20", "low": "9.90", "close": "10.10",
     "pre_close": "10.00",
     "volume": 1234500,
@@ -112,7 +114,7 @@ v1 的改动:
 
 ```json
 {
-  "exchange": "SZSE", "symbol": "000004", "trade_date": "2023-01-04", "adjust_flag": 3,
+  "exchange": "SZSE", "symbol": "000004", "trade_date": "2023-01-04", "adjust_flag": 3, "frequency": "d",
   "open": "10.10", "high": "10.10", "low": "10.10", "close": "10.10", "pre_close": "10.10",
   "volume": null, "amount": null, "pct_change": null, "turnover_rate": null,
   "trade_status": 0, "is_st": false,

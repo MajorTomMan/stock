@@ -1,10 +1,14 @@
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from typing import TypeVar
 
-from ingestion.src.model.base_model import BaseModel
-from ingestion.src.model.daily_bar import DailyBar
+from ingestion.src.model.k_line_bar import KLineBar
+
+T = TypeVar("T", bound=KLineBar)
+
 
 class StockSource(ABC):
 
-    def fetch_k_line(self, code,target_class:type[BaseModel], frequency, start_date, end_date):
-        pass
+    @abstractmethod
+    def fetch_k_line(self, code: str, target_class: type[T], frequency: str,
+                     start_date: str, end_date: str) -> list[T]:
+        raise NotImplementedError

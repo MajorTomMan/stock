@@ -17,5 +17,6 @@ class KLineBar(BaseModel):
     high: Decimal | None = None       # 最高价，元/股
     low: Decimal | None = None        # 最低价，元/股
     close: Decimal | None = None      # 收盘价，元/股
-    volume: Decimal | None = None
-    amount: Decimal | None = None
+    # ===== 成交信息 =====
+    volume: int | None = None             # 成交量，单位：股
+    amount: Decimal | None = None          # 成交额，单位：元

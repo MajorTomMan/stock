@@ -2,7 +2,7 @@
 
 
 
-from ingestion.src.model.daily_bar import DailyBar
+from ingestion.src.model.k_line_bar import KLineBar
 
 
 class DeduplicateHandler:
@@ -11,5 +11,5 @@ class DeduplicateHandler:
     # 去重依赖如下几个字段来实现去重
     # (source, code, trade_date, adjust_flag)
     @staticmethod
-    def deduplicate(data:list[DailyBar]):
+    def deduplicate(data:list[KLineBar]):
         pass

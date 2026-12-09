@@ -1,20 +1,20 @@
 from decimal import Decimal
+from typing import TypeVar
 
 import baostock as bs
 import pandas as pd
 
 from ingestion.src.factories.model_mapper import ModelMapper
-from ingestion.src.model.base_model import BaseModel
 from ingestion.src.model.stock_basic import StockBasic
-from ingestion.src.source.bao.model.daily_bar import BaoDailyBar
 from ingestion.src.source.bao.model.k_line_bar import BaoKLineBar
-from ingestion.src.source.bao.model.period_bar import BaoPeriodBar
 from ingestion.src.source.bao.model.stock_basic import BaoStockBasic
 from ingestion.src.source.stock_source import StockSource
 
 from ingestion.src.utils.log_util import get_logger
 
 logger = get_logger(__name__)
+
+T = TypeVar("T", bound=BaoKLineBar)
 
 class BaoStock(StockSource):
 
@@ -31,11 +31,18 @@ class BaoStock(StockSource):
         )
         return self.format_data(result).to_dict(orient="records")
 
-    def fetch_k_line(self, code,target_class:type[BaseModel], frequency, start_date, end_date):
+    def fetch_k_line(self, code: str, target_class: type[T], frequency: str, start_date: str, end_date: str) -> list[T]:
+        frequency = frequency.lower()
+        groups = {"d": "daily", "w": "period", "m": "period",
+                  "5": "minute", "15": "minute", "30": "minute", "60": "minute"}
+        if groups.get(frequency) != target_class.FIELD_GROUP or frequency not in groups:
+            raise ValueError(f"K线频率与模型不匹配: {frequency}, {target_class.__name__}")
         result = self.query_k_line(
             code=code, frequency=frequency,target_class=target_class, start_date=start_date, end_date=end_date
         )
-        return self.parse_bars(target_class,self.format_data(result))
+        return self.parse_bars(
+            target_class=target_class, frequency=frequency, df=self.format_data(result)
+        )
 
     def fetch_basic(self,code:str = None):
         pass
@@ -84,7 +91,7 @@ class BaoStock(StockSource):
             rows.append(rs.get_row_data())
         return pd.DataFrame(rows, columns=rs.fields)
 
-    def parse_bars(self,target_class:type[BaoKLineBar],frequency: str,df: pd.DataFrame) -> list[BaoKLineBar]:
+    def parse_bars(self, target_class: type[T], frequency: str, df: pd.DataFrame) -> list[T]:
         records = df.to_dict(orient="records")
         for record in records:
             record["frequency"] = frequency

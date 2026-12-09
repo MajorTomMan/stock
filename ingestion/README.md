@@ -1,10 +1,10 @@
 # Ingestion · 采集端
 
-> 状态:本文描述 `dev` 分支上的实际实现。最后核对:2026-12-03
+> 状态:本文描述 `dev` 分支上的实际实现。最后核对:2026-12-09
 
 从数据源拉取 A 股日线,去重、校验后发布到 Redis Stream。**采集端不连接数据库**;落库由后端消费者负责(见 [架构文档](../docs/ARCHITECTURE.md))。
 
-当前只支持一个数据源:BaoStock。不包含实时行情、交易或回测功能。
+当前只支持一个数据源:BaoStock。抓取层支持日、周、月、5/15/30/60 分钟K线，Prefect 调度及 Redis 发布目前仍仅针对日线。不包含实时行情、交易或回测功能。
 
 ## 运行
 
@@ -15,6 +15,8 @@ python -m pip install -r ingestion/requirements.txt
 python -m ingestion.src.workflow.daily_scheduler     # 按 cron 定时运行
 python -m ingestion.deploy.local_daily               # 单只股票的本地调试入口
 python -m unittest discover -s ingestion/tests/unit -t . -v
+python -m unittest discover -s ingestion/tests/contract -t . -v
+python -m ingestion.scripts.probe_bao_k_line       # 日、周、月、分钟线手工联调
 ```
 
 依赖:Python 3.11 及以上;可访问的 Redis。连接参数来自环境变量 `REDIS_HOST`(默认 `localhost`)、`REDIS_PORT`(默认 `16379`)、`REDIS_USERNAME`、`REDIS_PASSWORD`(**必填**)、`REDIS_DB`(默认 `0`),见 `src/utils/redis_util.py` 与 `.env.example`。
@@ -57,7 +59,7 @@ python -m unittest discover -s ingestion/tests/unit -t . -v
 | `src/config.py` | 加载并校验 `config.toml` |
 | `deploy/local_daily.py` | 本地调试入口 |
 | `tests/unit/` | 离线单元测试 |
-| `tests/contract/` | 消息契约测试(待补充) |
+| `tests/contract/` | 消息契约测试 |
 | `tests/integration/` | Redis/数据库集成测试(待补充) |
 | `scripts/` | 手工运行的联调与演示脚本,可能访问真实服务 |
 
