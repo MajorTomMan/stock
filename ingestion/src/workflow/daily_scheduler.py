@@ -17,7 +17,8 @@ logger = get_logger(__name__)
 @flow(name="stock-daily-scheduler")
 def stock_daily_scheduler():
     config = CONFIG["collection"]
-    tasks = generate_tasks(config["start_date"],config["end_date"])
+    frequencies = ["d","w","m","5","15","30","60"]
+    tasks = generate_tasks(frequencies,config["start_date"],config["end_date"])
     limit = config["task_limit"]
     if limit > 0:
         tasks = tasks[:limit]

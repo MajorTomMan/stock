@@ -6,6 +6,7 @@ from ingestion.src.constant.redis import RedisStream
 from ingestion.src.handler.handler_factory import HandlerFactory
 from ingestion.src.publisher.impl.redis_stream_publisher import RedisStreamPublisher
 from ingestion.src.source.bao.model.daily_bar import BaoDailyBar
+from ingestion.src.source.stock_model_factory import StockModelFactory
 from ingestion.src.source.stock_source_factory import StockSourceFactory
 from ingestion.src.task.stock_task import StockTask
 import json
@@ -20,15 +21,18 @@ logger = get_logger(__name__)
 
 @task(retries=CONFIG["retry"]["times"], retry_delay_seconds=CONFIG["retry"]["delays"])
 def fetch_daily(task:StockTask):
-    factory = StockSourceFactory()
+    source_factory = StockSourceFactory()
+    model_factory = StockModelFactory()
+    frequency = "d"
     params = task.params
     if params:
         source = task.source
         code = params.get("code")
         start_date = params.get("start_date")
         end_date = params.get("end_date")
-        instance = factory.get(source=source)
-        results = instance.fetch_k_line(code=code,target_class=BaoDailyBar,frequency="d",start_date=start_date,end_date=end_date)
+        instance = source_factory.get(source=source)
+        model = model_factory.get("bao",frequency)
+        results = instance.fetch_k_line(code=code,target_class=model,frequency=frequency,start_date=start_date,end_date=end_date)
         return results
 @task
 def deduplicate_daily(source:str,bars:list[BaoDailyBar]):
@@ -93,11 +97,10 @@ async def save_checkpoint(key: str,checkpoint: dict):
 
 
 @task
-def generate_tasks(start_date: str,end_date: str) -> list[StockTask]:
+def generate_tasks(frequencies:list[str],start_date: str,end_date: str) -> list[StockTask]:
     bao = BaoStock()
     stocks = bao.fetch_stock_basic()
     result = []
-    frequencies = ["d","w","m","5","15","30","60"]
     frequency_tasks = []
     for stock in stocks:
         if stock.security_type == 1 and stock.status == 1:
@@ -105,5 +108,5 @@ def generate_tasks(start_date: str,end_date: str) -> list[StockTask]:
 
     for frequency in frequencies:
         tasks = TaskGenerator.generate_k_line_tasks(stocks=result,frequency=frequency,start_date=start_date,end_date=end_date)
-        frequency_tasks.append(tasks)
+        frequency_tasks.extend(tasks)
     return frequency_tasks
