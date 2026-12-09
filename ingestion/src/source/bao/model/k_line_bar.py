@@ -11,3 +11,4 @@ class BaoKLineBar(KLineBar):
     
     ''' Bao用于区分K线的频率'''
     frequency:str = ""
+    source: str = "bao"

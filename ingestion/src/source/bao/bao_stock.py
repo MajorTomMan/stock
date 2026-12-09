@@ -72,7 +72,6 @@ class BaoStock(StockSource):
         rs = bs.query_history_k_data_plus(
             code=code,frequency=frequency, fields=fields, start_date=start_date, end_date=end_date
         )
-        target_class.frequency = frequency
         logger.info("BaoStock: query_k_line %s %s %s %s %s %s %s",code,target_class,frequency,start_date,end_date,rs.error_code,rs.error_msg)
         return rs
 
@@ -85,8 +84,10 @@ class BaoStock(StockSource):
             rows.append(rs.get_row_data())
         return pd.DataFrame(rows, columns=rs.fields)
 
-    def parse_bars(self,target_class:type[BaoKLineBar],df: pd.DataFrame) -> list[BaoKLineBar]:
+    def parse_bars(self,target_class:type[BaoKLineBar],frequency: str,df: pd.DataFrame) -> list[BaoKLineBar]:
         records = df.to_dict(orient="records")
+        for record in records:
+            record["frequency"] = frequency
         return ModelMapper.convert_list(target_class, records)
 
 

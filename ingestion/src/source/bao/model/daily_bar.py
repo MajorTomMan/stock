@@ -10,7 +10,7 @@ class BaoDailyBar(BaoKLineBar):
     FIELD_GROUP = "daily"
 
     """BaoStock 日线行情数据模型"""
-    source: str = field(default="bao", init=True)
+    
     # ===== 交易指标 =====
     turnover_rate: Decimal | None = None  # 换手率，单位：%
     adjust_flag: int = 3                  # 复权类型：1 后复权、2 前复权、3 不复权
@@ -24,3 +24,5 @@ class BaoDailyBar(BaoKLineBar):
     pb_mrq: Decimal | None = None         # 市净率 MRQ，基于最近报告期净资产
     ps_ttm: Decimal | None = None         # 市销率 TTM，基于最近12个月营业收入
     pcf_ncf_ttm: Decimal | None = None    # 市现率 TTM，基于最近12个月净现金流
+    pre_close: Decimal | None = None
+    pct_change: Decimal | None = None
