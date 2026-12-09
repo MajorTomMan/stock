@@ -6,10 +6,12 @@ from ingestion.src.task.stock_task import StockTask
 
 class TaskGenerator:
 
+    '''从股票基本信息里,生成该股票的K线抓取任务'''
     @classmethod
-    def generate_daily_tasks(
+    def generate_k_line_tasks(
         cls,
         stocks: list[StockBasic],
+        frequency:str,
         start_date: str,
         end_date: str
     ) -> list[StockTask]:
@@ -35,6 +37,7 @@ class TaskGenerator:
                 dataset="daily",
                 params={
                     "code": stock.code,
+                    "frequency": frequency,
                     "start_date": start.isoformat(),
                     "end_date": end.isoformat()
                 }

@@ -102,6 +102,6 @@ def generate_tasks(start_date: str,end_date: str) -> list[StockTask]:
         if stock.security_type == 1 and stock.status == 1:
             result.append(stock)
 
-    return TaskGenerator.generate_daily_tasks(
+    return TaskGenerator.generate_k_line_tasks(
         result,start_date,end_date
     )
