@@ -97,11 +97,13 @@ def generate_tasks(start_date: str,end_date: str) -> list[StockTask]:
     bao = BaoStock()
     stocks = bao.fetch_stock_basic()
     result = []
-
+    frequencies = ["d","w","m","5","15","30","60"]
+    frequency_tasks = []
     for stock in stocks:
         if stock.security_type == 1 and stock.status == 1:
             result.append(stock)
 
-    return TaskGenerator.generate_k_line_tasks(
-        result,start_date,end_date
-    )
+    for frequency in frequencies:
+        tasks = TaskGenerator.generate_k_line_tasks(stocks=result,frequency=frequency,start_date=start_date,end_date=end_date)
+        frequency_tasks.append(tasks)
+    return frequency_tasks

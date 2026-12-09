@@ -32,9 +32,9 @@ class TaskGenerator:
                 continue
 
             task = StockTask(
-                task_id=f"{stock.source}-daily-{stock.code}",
+                task_id=f"{stock.source}-kline-{stock.code}-{frequency}",
                 source=stock.source,
-                dataset="daily",
+                dataset="kline",
                 params={
                     "code": stock.code,
                     "frequency": frequency,
