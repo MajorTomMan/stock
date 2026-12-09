@@ -5,7 +5,7 @@ from ingestion.src.config import CONFIG
 from ingestion.src.constant.redis import RedisStream
 from ingestion.src.handler.handler_factory import HandlerFactory
 from ingestion.src.publisher.impl.redis_stream_publisher import RedisStreamPublisher
-from ingestion.src.source.bao.model.daily_bar import DailyBar
+from ingestion.src.source.bao.model.daily_bar import BaoDailyBar, DailyBar
 from ingestion.src.source.stock_source_factory import StockSourceFactory
 from ingestion.src.task.stock_task import StockTask
 import json
@@ -28,7 +28,7 @@ def fetch_daily(task:StockTask):
         start_date = params.get("start_date")
         end_date = params.get("end_date")
         instance = factory.get(source=source)
-        results = instance.fetch_daily(code=code,start_date=start_date,end_date=end_date)
+        results = instance.fetch_k_line(code=code,target_class=BaoDailyBar,frequency="d",start_date=start_date,end_date=end_date)
         return results
 @task
 def deduplicate_daily(source:str,bars:list[DailyBar]):    

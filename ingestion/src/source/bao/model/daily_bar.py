@@ -1,12 +1,11 @@
 from dataclasses import dataclass, field, fields
 from decimal import Decimal
 
-from ingestion.src.constant.dict import STOCK_FIELDS
-from ingestion.src.model.daily_bar import DailyBar
+from ingestion.src.source.bao.model.k_line_bar import BaoKLineBar
 
 
 @dataclass(slots=True)
-class BaoDailyBar(DailyBar):
+class BaoDailyBar(BaoKLineBar):
     FIELD_SOURCE = "bao"
     FIELD_GROUP = "daily"
 

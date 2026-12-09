@@ -7,6 +7,7 @@ from ingestion.src.factories.model_mapper import ModelMapper
 from ingestion.src.model.base_model import BaseModel
 from ingestion.src.model.stock_basic import StockBasic
 from ingestion.src.source.bao.model.daily_bar import BaoDailyBar
+from ingestion.src.source.bao.model.k_line_bar import BaoKLineBar
 from ingestion.src.source.bao.model.period_bar import BaoPeriodBar
 from ingestion.src.source.bao.model.stock_basic import BaoStockBasic
 from ingestion.src.source.stock_source import StockSource
@@ -66,12 +67,13 @@ class BaoStock(StockSource):
     # 不区分大小写；指数没有分钟线数据；
     # 周线每周最后一个交易日才可以获取，
     # 月线每月最后一个交易日才可以获取
-    def query_k_line(self, code: str,target_class:type[BaseModel],frequency:str, start_date: str, end_date: str):
+    def query_k_line(self, code: str,target_class:type[BaoKLineBar],frequency:str, start_date: str, end_date: str):
         fields = target_class.to_fields()
         rs = bs.query_history_k_data_plus(
             code=code,frequency=frequency, fields=fields, start_date=start_date, end_date=end_date
         )
-        logger.info("BaoStock: query_k_line %s %s %s %s %s",code,start_date,end_date,rs.error_code,rs.error_msg)
+        target_class.frequency = frequency
+        logger.info("BaoStock: query_k_line %s %s %s %s %s %s %s",code,target_class,frequency,start_date,end_date,rs.error_code,rs.error_msg)
         return rs
 
 
@@ -83,7 +85,7 @@ class BaoStock(StockSource):
             rows.append(rs.get_row_data())
         return pd.DataFrame(rows, columns=rs.fields)
 
-    def parse_bars(self,target_class:type[BaseModel],df: pd.DataFrame) -> list[BaoDailyBar]:
+    def parse_bars(self,target_class:type[BaoKLineBar],df: pd.DataFrame) -> list[BaoKLineBar]:
         records = df.to_dict(orient="records")
         return ModelMapper.convert_list(target_class, records)
 
