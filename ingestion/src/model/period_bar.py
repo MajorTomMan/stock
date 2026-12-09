@@ -6,6 +6,7 @@ from ingestion.src.model.base_model import BaseModel
 
 @dataclass(slots=True)
 class PeriodBar(BaseModel):
+    
 
     def transformation(self):
         """遍历模型字段，将日期转换为字符串并返回键值对。"""

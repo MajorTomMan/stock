@@ -7,6 +7,7 @@ from ingestion.src.model.base_model import BaseModel
 @dataclass(slots=True)
 class DailyBar(BaseModel):
     """日线行情公共数据模型"""
+    FIELD_GROUP = "bao"
 
     # ===== 基础信息 =====
     trade_date: date | None = None            # 交易日期

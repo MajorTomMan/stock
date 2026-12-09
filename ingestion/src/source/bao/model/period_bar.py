@@ -1,13 +1,16 @@
 from datetime import date
 from decimal import Decimal
 from dataclasses import dataclass, field, fields
+from typing import ClassVar
 from ingestion.src.model.base_model import BaseModel
+from ingestion.src.model.period_bar import PeriodBar
 
 
 @dataclass(slots=True)
-class BaoPeriodBar(BaseModel):
+class BaoPeriodBar(PeriodBar):
     """BaoStock 周线、月线行情数据模型"""
-
+    FIELD_SOURCE: ClassVar[str] = "bao"
+    FIELD_GROUP: ClassVar[str] = "period"
     # ===== 基础信息 =====
     trade_date: date | None = None  # 区间最后一个交易日
     code: str | None = None  # 证券代码，例如 sh.600000

@@ -4,8 +4,10 @@ import baostock as bs
 import pandas as pd
 
 from ingestion.src.factories.model_mapper import ModelMapper
+from ingestion.src.model.base_model import BaseModel
 from ingestion.src.model.stock_basic import StockBasic
 from ingestion.src.source.bao.model.daily_bar import BaoDailyBar
+from ingestion.src.source.bao.model.period_bar import BaoPeriodBar
 from ingestion.src.source.bao.model.stock_basic import BaoStockBasic
 from ingestion.src.source.stock_source import StockSource
 
@@ -21,12 +23,6 @@ class BaoStock(StockSource):
     def __del__(self):
         self.logout()
 
-    def fetch_daily(self, code, start_date, end_date):
-        result = self.query_k_line(
-            code=code,frequency="d",start_date=start_date, end_date=end_date
-        )
-        return self.parse_daily_bars(self.format_data(result))
-
     def fetch_trade_dates(self, start_date: str, end_date: str) -> list[dict]:
         result = bs.query_trade_dates(
             start_date=start_date,
@@ -34,11 +30,11 @@ class BaoStock(StockSource):
         )
         return self.format_data(result).to_dict(orient="records")
 
-    def fetch_k_line(self, code, frequency, start_date, end_date):
+    def fetch_k_line(self, code,target_class:type[BaseModel], frequency, start_date, end_date):
         result = self.query_k_line(
-            code=code, frequency=frequency, start_date=start_date, end_date=end_date
+            code=code, frequency=frequency,target_class=target_class, start_date=start_date, end_date=end_date
         )
-        return self.parse_daily_bars(self.format_data(result))
+        return self.parse_bars(BaoPeriodBar,self.format_data(result))
 
     def fetch_basic(self,code:str = None):
         pass
@@ -56,7 +52,10 @@ class BaoStock(StockSource):
         return result
 
     def logout(self):
-        return bs.logout()
+        if bs:
+            return bs.logout()
+        else:
+            pass
 
     def query_stock_basic(self,code:str = None):
         bs.query_stock_basic(code)
@@ -67,26 +66,29 @@ class BaoStock(StockSource):
     # 不区分大小写；指数没有分钟线数据；
     # 周线每周最后一个交易日才可以获取，
     # 月线每月最后一个交易日才可以获取
-    def query_k_line(self, code: str, frequency:str, start_date: str, end_date: str):
-        fields = BaoDailyBar.to_fields()
+    def query_k_line(self, code: str,target_class:type[BaseModel],frequency:str, start_date: str, end_date: str):
+        fields = target_class.to_fields()
         rs = bs.query_history_k_data_plus(
             code=code,frequency=frequency, fields=fields, start_date=start_date, end_date=end_date
         )
         logger.info("BaoStock: query_k_line %s %s %s %s %s",code,start_date,end_date,rs.error_code,rs.error_msg)
         return rs
 
+
     def format_data(self, rs):
         if rs.error_code != "0":
             raise RuntimeError(f"BaoStock: {rs.error_code} {rs.error_msg}")
-
         rows = []
         while rs.next():
             rows.append(rs.get_row_data())
         return pd.DataFrame(rows, columns=rs.fields)
 
-    def parse_daily_bars(self, df: pd.DataFrame) -> list[BaoDailyBar]:
+    def parse_bars(self,target_class:type[BaseModel],df: pd.DataFrame) -> list[BaoDailyBar]:
         records = df.to_dict(orient="records")
-        return ModelMapper.convert_list(BaoDailyBar, records)
+        return ModelMapper.convert_list(target_class, records)
+
+
+    
 
     def fetch_stock_basic(self, code: str = "") -> list[BaoStockBasic]:
         stocks = self.format_data(

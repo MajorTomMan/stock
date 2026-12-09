@@ -8,7 +8,8 @@ from ingestion.src.model.base_model import BaseModel
 @dataclass(slots=True)
 class BaoMinuteBar(BaseModel):
     """BaoStock 分钟线行情数据模型"""
-
+    FIELD_SOURCE = "bao"
+    FIELD_GROUP = "minute"
     # ===== 基础信息 =====
     trade_date: date | None = None  # 交易日期，YYYY-MM-DD
     trade_time: str | None = None  # 交易时间，YYYYMMDDHHMMSSsss

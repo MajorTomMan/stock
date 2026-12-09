@@ -7,6 +7,9 @@ from ingestion.src.model.daily_bar import DailyBar
 
 @dataclass(slots=True)
 class BaoDailyBar(DailyBar):
+    FIELD_SOURCE = "bao"
+    FIELD_GROUP = "daily"
+
     """BaoStock 日线行情数据模型"""
     source: str = field(default="bao", init=True)
     # ===== 交易指标 =====
