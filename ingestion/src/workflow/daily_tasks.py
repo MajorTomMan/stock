@@ -23,15 +23,15 @@ logger = get_logger(__name__)
 def fetch_daily(task:StockTask):
     source_factory = StockSourceFactory()
     model_factory = StockModelFactory()
-    frequency = "d"
     params = task.params
     if params:
         source = task.source
         code = params.get("code")
         start_date = params.get("start_date")
         end_date = params.get("end_date")
+        frequency = params.get("frequency")
         instance = source_factory.get(source=source)
-        model = model_factory.get("bao",frequency)
+        model = model_factory.get(source,frequency)
         results = instance.fetch_k_line(code=code,target_class=model,frequency=frequency,start_date=start_date,end_date=end_date)
         return results
 @task

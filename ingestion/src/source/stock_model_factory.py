@@ -1,3 +1,4 @@
+from ingestion.src.model.k_line_bar import KLineBar
 from ingestion.src.source.bao.bao_stock import BaoStock
 from ingestion.src.source.bao.model.daily_bar import BaoDailyBar
 from ingestion.src.source.bao.model.minute_bar import BaoMinuteBar
@@ -19,7 +20,7 @@ class StockModelFactory:
             }
         }
 
-    def get(self, source: str,frequency:str) -> StockSource:
+    def get(self, source: str, frequency: str) -> type[KLineBar]:
         source_class = self.sources.get(source).get(frequency)
 
         if source_class is None:

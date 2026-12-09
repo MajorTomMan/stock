@@ -3,7 +3,7 @@
 start_date = "2023-01-01"
 end_date = "2023-12-31"
 interval_days = 90
-task_limit = 10 # 0 表示不限制
+task_limit = 0 # 0 表示不限制
 data_delay_days = 1
 
 [scheduler]
